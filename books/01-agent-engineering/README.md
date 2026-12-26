@@ -1,14 +1,16 @@
 # 卷 A：从零构建可解释、可恢复、可验证的 Agent
 
-本卷的目标不是把某个 SDK 的方法名背熟，而是建立一套判断能力：看到任意 Agent 工程，你能指出状态在哪里、模型输入怎样形成、一次工具动作怎样得到授权、失败在哪个边界可以重试、恢复时会不会重复产生副作用，以及任务真正成功的证据是什么。然后你能独立实现这些机制，并在真实开源框架里找到对应位置。
+你让助手“把 17 和 25 加起来，存进文件”。屏幕上出现 42，只能说明它回答了一个数。谁调用了加法函数？文件由哪行代码写入？写完立刻断网，重试会不会写两次？本卷从一个普通 Python 函数开始，逐步写出能提议、行动、看结果、停下来并从中断中恢复的助手。这就是课程里的 Agent。
 
-先完成[基础卷](../00-foundations/README.md)中的 Python 函数、字典、类、异常、文件、模块、JSON、命令行、测试与进程课程。初读不需要 GPU，不需要模型 API，也不需要学完 Transformer。你应能解释 `return` 与 `print` 的区别、能阅读一个包含两个类的 Python 文件、知道进程退出后普通变量消失。还不熟时，请先完成 A01，再回基础卷补足卡住的具体语法。
+**第一次打开这一卷，先做 [A01 的查快递实验](01-loop.md)。** 只需认识列表、字典和函数。分不清函数名字与调用表达式时，先做 [F06 的小程序](../00-foundations/06-python-values-control-functions.md)。每章第一块 Python 代码都可以在仓库根目录独立运行。找不到某一步时，查[逐章卡点与练习索引](READING_REVIEW.md)。初学不用模型账户或显卡。
 
 ## 学习方法
 
 每章按“预测 → 运行 → 解释 → 修改 → 故障注入 → 独立复写”完成。只看参考答案或让另一个模型替你写完，不足以通过验收。保存自己的实验笔记，至少记录输入、预测、实际结果、产生差异的代码位置、修复与回归测试。代码已经提供参考实现；练习要求你修改或从空文件重建一个组件，并证明它的边界。
 
-本卷十五章已逐章深写，去代码正文约十八点九万汉字，每章十三至十五个递进主课，合计 287 个 Python 教学代码块实际执行；字数与执行证据见 [深度审计](DEPTH_AUDIT.md)。本卷另有 3 本源码工作簿，27 个编号离线实验、独立评测与进阶解法程序，2 个完整的集成项目；每章另有递进练习和参考解题过程。离线脚本模型是可控测试替身，验证 Harness 的行为，**不代表真实语言模型的能力测量**。所有命令从仓库根目录执行：
+本卷有 15 个主章、3 本源码工作簿和 [27 张实操卡](LAB-CARDS.md)。主线用预设好下一步动作的脚本模型，它能帮助你确认执行程序有没有做错事。判断真实模型会不会自己选对工具，需要额外的对照实验。[上轮深度审计](DEPTH_AUDIT.md) 保留当时的运行结果，本次验证见[复查记录](READING_REVIEW.md)。
+
+先在能看到 `books`、`labs` 和 `tests` 三个目录的终端中，按顺序运行以下命令。第一行列清单，第二行只跑一次加法，最后一行自动检查多种输入。读到 `final` 为 `"42"`、`model_calls` 为 2、`tool_calls` 为 1，先解释两次模型调用各做了什么，再看 A01 的逐步推演。
 
 ```bash
 python -m labs.agents.experiments --list
@@ -22,13 +24,13 @@ python -m unittest tests.test_agents_core -v
 |---|---|---|
 | [A01 最小循环](01-loop.md) | 手推模型—动作—观察状态转移 | 01-loop |
 | [A02 模型协议](02-protocols.md) | 解析并保留协议语义，写适配器 | 03-chat、04-responses、05-messages |
-| [A03 工具契约](03-tools.md) | 从参数验证到业务不变量 | 02-contract、08-errors |
+| [A03 工具契约](03-tools.md) | 判断参数是否合法、业务规则是否始终成立 | 02-contract、08-errors |
 | [A04 状态与事件](04-state-events.md) | 设计可观察且可测试的状态机 | 16-checkpoint、17-conflict |
 | [A05 流式](05-streaming.md) | 从字节流还原并发工具调用 | 06-sse、07-deltas |
 | [A06 容错和预算](06-reliability.md) | 区分重试、取消、未知结果 | 09-budget、10-retry、19-cancellation |
 | [A07 上下文工程](07-context.md) | 保持工具配对、证据与预算 | 11-context、12-provenance |
 | [A08 工具执行环境](08-workspaces.md) | 文件修改、进程与真实权限边界 | 13-paths、14-edit |
-| [A09 并发](09-concurrency.md) | 控制扇出、回收任务、避免竞态 | 20-fanout |
+| [A09 并发](09-concurrency.md) | 限制同时运行的数量，处理冲突并回收任务 | 20-fanout |
 | [A10 持久化](10-durability.md) | SQLite 检查点、幂等与恢复 | 15-idempotency、18-uncertain |
 | [A11 状态图](11-workflows.md) | 条件路由、审批暂停与恢复 | 21-approval、25-ticket-project |
 | [A12 多 Agent](12-multi-agent.md) | 任务分解、证据合并和争议处理 | 22-multi-agent |
@@ -60,4 +62,4 @@ python -m unittest tests.test_agents_core -v
 
 ## 真实 SDK 离线对照
 
-A15 提供完整 [sdk_bridge.py](../../labs/agents/sdk_bridge.py)，分别运行 MCP 工具注册与调用、LangGraph 中断恢复、Agents SDK 的真实 runner 与脚本模型。使用 [锁定依赖](sdk-requirements-lock.txt) 建立独立环境后运行 `python -m labs.agents.sdk_bridge all`。这些实验不调用模型 API、不监听公网端口、不使用 GPU；进程内 SDK 通过不代表网络部署或生产认证已验收。
+A15 提供完整 [sdk_bridge.py](../../labs/agents/sdk_bridge.py)，分别运行 MCP 工具注册与调用、LangGraph 中断恢复、Agents SDK 的真实 runner 与脚本模型。按 [A15 第八课](15-integrations.md) 确认使用的解释器。仅找到模块不能说明版本匹配。使用 [锁定依赖](sdk-requirements-lock.txt) 建立独立环境后运行 `python -m labs.agents.sdk_bridge all`。这些实验不调用模型 API、不监听公网端口、不使用 GPU；进程内 SDK 通过不代表网络部署或生产认证已验收。

@@ -1,5 +1,28 @@
 # S02 调度器：把多个请求变成每一轮可执行的工作
 
+## 把三个上限分开试一次
+
+**调度**就是决定这一次把哪些工作交给模型。把同时交出的工作叫一个批次，一个批次能包含多份请求。请先认清三个计数器的单位。`max_sequences` 限制同时活跃的请求数，`token_budget` 限制这一轮所有请求合计能处理几个位置，`chunk_size` 限制本章引擎在读取提示的阶段，一轮最多给同一请求安排几个位置。把长提示切成几段来处理，叫分块预填充，英文常写 chunked prefill。
+
+取甲、乙两个请求，各有四个输入位置。甲先来，按顺序安排。本轮有五个位置，单请求至多三个位置，两个请求都可以进入运行集合。先给甲 `min(4, 5, 3) = 3` 个，剩下两个给乙。两人都还没读完提示，所以本轮新输出数量为零。下面一行工作记录中的第一个数是从哪里开始，第二个数是这次取几个位置。
+
+```python
+# reading-lab: S02
+from labs.serving.engine import Engine, Request
+
+intro_queue = Engine(token_budget=5, chunk_size=3, max_sequences=2,
+                     policy="fifo")
+for intro_id in ("A", "B"):
+    intro_queue.submit(Request(intro_id, (1, 2, 3, 4), max_new_tokens=1))
+intro_queue.step()
+intro_batch = next(e for e in intro_queue.events if e["kind"] == "batch")
+assert [(w["rid"], w["start"], w["count"]) for w in intro_batch["work"]] == [
+    ("A", 0, 3), ("B", 0, 2)]
+assert all(not r.output for r in intro_queue.requests.values())
+```
+
+`next` 取出满足条件的第一条事件，`all` 要求每份请求都符合括号中的条件。现在只改 `max_sequences=1`，第一轮变成甲独得三个位置，剩下两个空着。原因是乙尚未获得运行名额，甲又受单次分块上限约束。看日志时要分清“有等待者”和“等待者本轮符合进入条件”。若排队请求很多而每轮预算没用完，先逐项填写这三个数，再查是否还缺缓存空间。
+
 上一章中，一个请求的状态已经足够复杂：prompt、output、computed、页表和终态必须一致。现在把多个请求放在同一个引擎里，问题不再是“每个请求能不能完成”，而是“它们以什么顺序分享有限资源”。本章从一个纸面队列开始，逐步建立批次、token 预算、分块 prefill、连续批处理、公平性、资源可行性和调度计划的概念。
 
 你应当先完成 S01 的单请求手算。这里沿用 `Request`、`Work` 和 `Engine`，不另造一个无法与代码对应的抽象。所有时间公式都是教学模拟；策略优劣首先以状态正确性、可解释等待和明确目标衡量，真实吞吐与延迟留到有实际设备的实验验证。
@@ -95,7 +118,7 @@
 
 例如第一轮 A 在扁平数组偏移零，B 在偏移三；第二轮 C 插入后，B 可能在偏移零。B 的请求身份没有改变，它的缓存表和 RNG 也不能因为物理位置变化而重置。Runner 需要明确的映射关系，把本轮张量行重新关联到长期请求。
 
-本课程用 Request 保存长期状态，用 Work 保存本轮计划。这是理解真实框架 scheduler output、input batch 和 request state 的入门钥匙。不同项目的类名可以不同，但“请求身份不等于本轮张量行号”的原则仍然重要。
+用 `Request` 记一份请求从开始到结束一直要保留的状态，用 `Work` 记它这一轮从哪儿开始、要处理什么。读框架时先找到请求状态（request state），再看调度器本轮交出的计划（scheduler output），最后查它们怎么被组装成一批输入（input batch）。下一轮另一份请求可能排到第一行，所以要保存行号与请求编号的对应关系。
 
 ### 3.3 连续不等于可以修改正在执行的 kernel
 
@@ -109,7 +132,7 @@
 
 ### 4.1 已知序列和已完成计算
 
-定义 known 为当前已知上下文长度，即 prompt 长度加 output 长度；computed 表示已推进到的位置数；gap 等于 known 减 computed。prompt 初到时 known 很大而 computed 为零；每产生一个新输出，known 增加一，而 computed 暂时不变。
+把输入提示长度和已生成长度相加，得到当前已知长度 `known`。扣掉已经推进的长度 `computed`，剩下的差额叫 `gap`。提示刚到、尚未查缓存时，已知长度就是提示长度，已处理长度为零。刚选出下一个编号时，`known` 会增加 1，这个编号还要等下一轮才会作为输入参与计算。
 
 前缀缓存命中可以让 computed 的初始值大于零。抢占后重新计算可以让 computed 回退，但 known 不必回退，因为用户已经收到的生成历史仍然存在。这个模型让“初始输入”“正常 decode”“缓存命中”“重算历史”都成为追赶已知序列的不同情况。
 

@@ -2,6 +2,29 @@
 
 > 先修 F06–F09。实验：`python -m labs.foundations.cli --count 7 --batch-size 3`。本章分三轮：先读懂现有入口，再做可测试的小工具，最后增加配置与诊断。所有示例默认离线，写文件只使用自己的练习目录。
 
+## 把一整行命令拆回普通函数调用
+
+在仓库根目录执行 `python -m labs.foundations.cli --count 5 --batch-size 2`。输出应为 `[[0, 1], [2, 3], [4]]`。`-m` 让 Python 找到指定模块并运行它。后面两个带双横线的名字以及跟着的值由课程程序接收。我们称这种用命令和参数操作程序的方式为命令行界面，英文缩写 CLI。
+
+打开 [cli.py](../../labs/foundations/cli.py)，先在另一个文件里重走从文字到分组的过程。
+
+```python
+from labs.foundations.cli import parser
+from labs.foundations.functions import batches
+words = ["--count", "5", "--batch-size", "2"]
+reader = parser()
+args = reader.parse_args(words)
+print(args.count, type(args.count).__name__, args.batch_size)
+print(list(range(args.count)))
+print(batches(range(args.count), args.batch_size))
+```
+
+`words` 里四项都是字符串，模拟 Shell 分好以后交给程序的四项内容。`parser()` 创建一个已经登记好参数规则的读取器。`parse_args` 按规则把每个名字和值配上对，调用 `positive` 把文字转成正整数，并把结果装进 `args`。输出第一行是 `5 int 2`。长选项名里的短横线默认转成下划线，`args.batch-size` 在 Python 里会被读成减法。
+
+`range(5)` 从 0 数到 4，正好五项。倒数第二行把这些数展开供人检查，最后一行交给 F06 的分批器。若你把分批结果当成 `[[1, 2], [3, 4], [5]]`，问题出在开始编号的约定。
+
+**三种输入，三处定位。** 把 `words` 换成 `[]`，会用默认的 7 和 3，最后一批是 `[6]`。只传 `["--count", "0"]`，`positive` 会向读取器报告 `must be positive`，读取器打印用法并以状态 2 退出，后面的计算没有开始。只传 `["--batch-size"]` 则连要转换的值都没有，先看到缺少参数的提示。知道错误在哪一层发生，就知道该打开哪个函数。
+
 ## 1. 命令行是一个协议边界
 
 终端命令最终让操作系统启动程序，并把参数交给它。Python 通常通过 sys.argv 看到字符串列表。这里没有自动的整数、布尔或路径类型：你输入三，程序收到的可能是字符串 "3"。入口层需要把外部文字翻译成业务所需类型，验证范围，然后才调用核心函数。命令行因此不是给函数随便套一层 print，而是一份独立接口。

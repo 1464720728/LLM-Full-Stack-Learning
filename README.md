@@ -4,14 +4,20 @@
 
 这是六卷中文教材、可执行实验、参考实现、故障练习、综合项目和源码研读任务组成的课程工程。第一版以 Agent 开发和推理框架／算子为两条深入主线，基础知识贯穿全程。学习目标不是记住工具名字，而是能够解释数据如何流动，写出实现，用测试证明自己的判断，并在真实项目中找到对应机制。
 
-**深写版保留 113 个稳定学习单元与 209 个注册实验入口，将 98 个主章和两个跨卷项目按完整小课展开。** 你会在同一章中经历概念建立、逐步手算、代码追踪、边界实验、完整练习答案和项目验收。另有 18 道可独立评分的空白实现题与专题工作簿。逐章变化见 [深写对照](docs/DEPTH_REPORT.md)，实际审读与修正见 [教学审读记录](docs/EDITORIAL_REVIEW.md)；统计不把代码量和命令数量代替讲解深度。
+**1.2.0 版有 116 个学习单元、212 个注册实验入口，包含 101 个主章，另有两个跨卷项目。** 你会在同一章中经历概念建立、逐步手算、代码追踪、边界实验、完整练习答案和项目验收。另有 21 道可独立评分的空白实现题与专题工作簿。逐章变化见 [深写对照](docs/DEPTH_REPORT.md)，实际审读与修正见 [教学审读记录](docs/EDITORIAL_REVIEW.md)；统计不把代码量和命令数量代替讲解深度。
 
-## 从这里开始
+## 第一次打开，只做一件事
+
+从[第一条命令](docs/START_HERE.md)开始。先弄清你在哪个窗口、当前在哪个文件夹，亲自运行一个两行的小程序。读到一个词挡住了整段意思，打开[六卷查词表](docs/TERMS.md)。如果一个词认识、连起来却读不懂，就到[按问题找回缺的那一步](docs/READING_GUIDE.md)选一道短题。
+
+这次新增三章模型结构。想先看看它们在研究什么，可以先做 [M18 的两次乘法](books/03-model-architectures/18-loop-transformer.md) 或 [M19 的七张卡片](books/03-model-architectures/19-minimax-msa2.md)。等你能读懂一个模型的输入和输出，再做 [M20 的新模型拆解](books/03-model-architectures/20-architecture-axes.md)。
+
+## 学习入口
 
 1. 阅读 [第一次学习：环境与第一条命令](docs/START_HERE.md)。还没有 Python、Git 或 Linux 环境也可以从这里开始。
 2. 阅读 [课程地图与先修关系](docs/LEARNING_PATHS.md)，选择当前阶段，不需要一次装齐全部 GPU 依赖。
 3. 按 [每课的学习方法与验收](docs/HOW_TO_STUDY.md) 完成一课。**先预测结果，再运行，再修改，再解释失败。**
-4. 查阅 [完整课程索引](docs/CATALOG.md)、[实验索引](docs/LABS.md)、[18 道空白实现与自动评分](practice/README.md) 和 [综合项目](projects/README.md)。
+4. 查阅 [完整课程索引](docs/CATALOG.md)、[实验索引](docs/LABS.md)、[21 道空白实现与自动评分](practice/README.md) 和 [综合项目](projects/README.md)。
 
 克隆后，在仓库根目录运行：
 
@@ -19,6 +25,7 @@
 python tools/course.py map
 python tools/course.py next
 python tools/course.py lesson F01
+python tools/course.py term 词元
 ```
 
 长章节内部按小课分次学习，不要求一天读完一章；暂停时记录具体小节和未解决的输入。每次先跟完一个小例子，再进入下一机制。
@@ -32,7 +39,7 @@ python tools/course.py lesson F01
 | F 计算机与编程基础 | [基础卷](books/00-foundations/README.md) | 终端、路径、文件、变量 | 独立开发 CLI 与小型服务，使用 Linux、Git、Docker、测试和调试 |
 | A Agent 工程 | [Agent 卷](books/01-agent-engineering/README.md) | 一次模型调用和一次工具调用 | 实现可恢复、可观测、可评测的 Agent，理解协议、状态图和多 Agent |
 | R 检索、记忆与图 | [知识系统卷](books/02-retrieval-memory-graphs/README.md) | 文档、词项、相似度和证据 | 实现混合检索、RAG、长期记忆、知识图谱与权限隔离 |
-| M 模型结构与手写实现 | [模型卷](books/03-model-architectures/README.md) | 向量、概率、注意力 | 实现 Transformer、Dense、MoE、稀疏、线性注意力和状态模型并验证 |
+| M 模型结构与手写实现 | [模型卷](books/03-model-architectures/README.md) | 向量、概率、注意力 | 手写 Transformer、稠密模型和混合专家，验证稀疏选块、循环深度与状态更新 |
 | S 推理框架与系统 | [框架卷](books/04-inference-systems/README.md) | 请求、批次、Token、KV | 实现小型调度系统，沿 vLLM／SGLang 源码追踪并修改核心机制 |
 | K 算子、编译器与 GPU | [算子卷](books/05-kernels-hardware/README.md) | 地址、索引、线程和数据块 | 写 CUDA／Triton 算子，验证数值，解释布局、编译和硬件性能 |
 

@@ -1,8 +1,33 @@
 # 完整实操：真实 Embeddings API、向量检索与可选 FAISS
 
-这一实验接上真实语义向量服务，补齐“只会词法基线”的缺口。它已经提供完整适配器、批处理、验证、权限过滤和余弦检索代码；不是让你未来再自行寻找实现。默认模式离线，只有明确加 `--live` 才发送请求。
+本节学习如何把一批文字交给向量服务，再把每条向量对应回原文。先用固定的本地响应练习，之后可以接真实接口，最后再选做 FAISS 向量索引实验。默认离线，只有明确加 `--live` 才发送请求。
 
 需要先掌握 R04 与 R08。API 实验在 Win11、WSL 或 Linux CPU 上都可以完成，无需本地 GPU。服务端模型由 API 提供方运行。拥有聊天模型 API 并不自动意味着该服务有 `/embeddings` 接口；必须选择明确支持 embedding 的模型。可以使用 OpenAI 的 embedding 服务或实现相同响应契约的供应商。DeepSeek 聊天模型名称不能直接当作 embedding 模型名填入。
+
+## 先把一份乱序响应排回原位
+
+服务一次接收多条文本，称为一批（batch）。每个返回项里的 `index` 表示它对应本批输入的第几个位置，从 0 开始计数。先用手写字典模拟两条结果，一行代表一条输入的向量。调用真正的课程校验函数，整个过程不需要服务地址、账户或密钥。
+
+```python
+from labs.knowledge.embedding_api import validate_response, EmbeddingError
+
+fake_reply = {"model": "offline", "data": [
+    {"index": 1, "embedding": [0, 1]},
+    {"index": 0, "embedding": [1, 0]},
+]}
+ordered, model, usage = validate_response(fake_reply, count=2)
+print(ordered, model, usage)
+assert ordered[0] == [1.0, 0.0] and usage is None
+fake_reply["data"][0]["index"] = 0
+try:
+    validate_response(fake_reply, count=2)
+except EmbeddingError as exc:
+    print(exc)
+else:
+    raise AssertionError("重复编号应被拒绝")
+```
+
+先看到 `[[1.0, 0.0], [0.0, 1.0]] offline None`。`None` 表示这次模拟没有报告用量，不能拿它推算真实账单。再看到 `invalid or duplicated response index`。两条都写成 0 时，直接往第 0 格覆盖会丢一个结果，而且第 1 格空着。再把两个编号都恢复，第二个向量改成三个数，预期得到 `inconsistent embedding dimension`。能明确分开编号错误和维度错误，再看完整程序怎样切批、发送和归并。
 
 ## 1. 先用离线协议夹具验证链路
 
@@ -11,7 +36,7 @@ python -m labs.knowledge.embedding_api
 python -m unittest tests.test_knowledge_embedding_api -v
 ```
 
-默认向量是手工指定的三维测试数据。程序会明确输出 `mode: injected-offline-transport`，它只能证明分批、响应重排、维数校验与检索流程工作，不能证明语义质量。这个区分很重要：离线 mock 测试通过，不等于账户凭据、供应商兼容性或真实模型质量已经验证。
+默认向量是手工指定的三维测试数据。程序会明确输出 `mode: injected-offline-transport`，它只能证明分批、响应重排、维数校验与检索流程工作，不能证明语义质量。这个区分很重要：离线替身（mock）测试通过，不等于账户凭据、供应商兼容性或真实模型质量已经验证。
 
 演示材料只有三句虚构英文，查询是“哪个文档描述小猫或猫”。mock 为猫、狗、KV cache 分别指定不同坐标，查询向量偏向猫坐标。响应故意按反序返回 items，适配器必须使用每条 `index` 恢复输入顺序。如果代码简单把返回数组按当前排列拼起来，就会把猫向量贴到另一条文档上，最终排名看似有数字却完全错误。
 

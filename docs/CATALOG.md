@@ -93,6 +93,9 @@
 | M15 | [综合项目：训练并恢复微型语言模型](../books/03-model-architectures/15-tiny-language-model.md) | M14 | 2 |
 | M16 | [综合项目：架构比较台与真实源码研究](../books/03-model-architectures/16-architecture-study.md) | M15 | 1 |
 | M17 | [深度工作簿：两token逐数追踪与MoE增量实现](../books/03-model-architectures/WORKBOOK.md) | M16 | 3 |
+| M18 | [循环 Transformer 与 GLM-5.4 的两趟历史](../books/03-model-architectures/18-loop-transformer.md) | M06, M09, M12 | 1 |
+| M19 | [MiniMax M4 的 MSA2 与视觉入口](../books/03-model-architectures/19-minimax-msa2.md) | M09, M14 | 1 |
+| M20 | [从深度选择、条件记忆到多词元预测与掩码扩散](../books/03-model-architectures/20-architecture-axes.md) | M15, M18, M19 | 1 |
 
 ## S 推理系统与框架源码工程
 

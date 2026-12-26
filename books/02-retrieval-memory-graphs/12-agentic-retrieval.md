@@ -1,6 +1,31 @@
 # R12 Agentic 检索：让下一步行动有状态、有预算、有证据
 
-先修 R01–R11，以及 Agent 工程卷的工具调用与状态机。本章把检索、图与记忆作为可控工具，构建一个能够根据观察选择下一步的研究执行器。必做部分全部离线，以固定策略和虚构响应验证控制流；真实模型只替换提案函数，不获得身份、权限、任意代码或无限预算。
+## 为什么返回一个没加括号的函数？
+
+**Agentic 检索** 允许助手先查一次，再根据观察决定改查什么、何时结束。规定当前保存哪些事实、每种情况允许转到哪一步，这样的程序叫状态机。真实模型可以提议“搜什么”，用户身份与权限则由经过核实的应用代码提供。先看 Python 怎样把两个来源的数据分开。这里每个人只看得到自己的借阅清单。
+
+```python
+records12 = {"林": ["Python 入门", "算法练习"], "梅": ["Python 进阶"]}
+
+def build_lookup12(reader):
+    def lookup(keyword):
+        if not isinstance(keyword, str) or not keyword.strip():
+            raise ValueError("查询文字不能为空")
+        return [title for title in records12[reader] if keyword.strip() in title]
+    return lookup
+
+for_lin12 = build_lookup12("林")
+for_mei12 = build_lookup12("梅")
+print(for_lin12("Python"))
+print(for_mei12("Python"))
+assert for_lin12("进阶") == []
+```
+
+第一次调用外层函数，`reader` 是林，返回内层函数本身。外层已经结束，内层还可以用那次调用中的 `reader`，这种连同外部变量一起保留的函数叫**闭包**。第二次构造又保留了梅。执行两次查询时只需再传关键词，结果依次是 `['Python 入门']`、`['Python 进阶']`。这里记住的是变量的引用，借阅清单后来更新，仍会读到新内容。闭包本身也不能替代真实的身份验证。
+
+把林的查询改成 `"   "`，`strip` 去掉空白后触发异常，应修正输入。查询“进阶”则正常返回空列表，表示可见资料中这一次未命中。还剩一次查询预算时可以换个关键词。预算用完就说明证据不足，别擅自换成梅的身份。对照后面的 `make_search_tool`，指出数据库连接、身份和查询词分别来自哪一次调用。
+
+在 R01–R11 的基础上，配合 [A03 工具检查](../01-agent-engineering/03-tools.md) 和 [A11 工作流](../01-agent-engineering/11-workflows.md) 来读。以下用离线程序把检索、图和记忆接到同一组控制规则上，模型只负责提出动作。
 
 ## 小课一：自主性改变的是控制策略
 
@@ -16,7 +41,15 @@
 
 例如用户问 Jade 更新为何可能等待。计划先查组件关系，再查索引机制；动作 search(query=Jade)；观察返回一份来源；事实只接受“当前文档写 Jade uses Quartz”。下一查询可以使用 Quartz，但不能把模型预想的 Cedar 直接登记成已知依赖。每层对象分开，轨迹才可以指出错误首次出现在哪一步。
 
-状态至少保存 question、constraints、required_slots、evidence、supported_slots、queries_tried、budget、events 与 status。evidence 以稳定 ID 为键，supported_slots 记录哪些证据真正支持哪些槽位。模型的“我已经理解了”不是完成判据。预算不仅是检索轮数，还包括规划调用、工具调用、重试、总输入输出与截止时间。
+把任务状态分成三组就容易读了。
+
+| 想问什么 | 从哪些字段找 | 用 Jade 问题核对 |
+|---|---|---|
+| 要查什么 | `question` 问题，`constraints` 限制，`required_slots` 必填项 | 要查等待原因，能否改成只查功能？ |
+| 已经知道什么 | `queries_tried` 查过的词，`evidence` 证据，`supported_slots` 有证据支持的项 | “使用 Quartz”只能填依赖关系，能否据此断言等待原因？ |
+| 下一步还能做什么 | `budget` 余量，`events` 执行记录，`status` 当前阶段 | 已用完三次机会，是否还能提出第四次查询？ |
+
+三个问题的答案都是否。保存证据时以稳定编号为键，已得到支持的项应能回查到证据编号。模型的“我已经理解了”不是完成判据。预算不仅是检索轮数，还包括规划调用、工具调用、重试、总输入输出与截止时间。
 
 ## 小课三：工具边界把身份留在运行器
 
@@ -46,7 +79,7 @@ def make_search_tool(store, context):
 
 ## 小课四：严格动作结构，拒绝多余控制字段
 
-模型可以提出 search、graph、recall、finish 等动作，但每种动作字段应固定。搜索包含 query 与 slot；图查询包含已知实体、允许谓词与受限深度；召回只能针对当前 owner；完成包含拟回答槽位。写入记忆有副作用，应使用独立策略与 CAS，不能因为搜索工具成功就顺便自动保存所有结论。
+模型可以提出 search、graph、recall、finish 等动作，但每种动作字段应固定。搜索包含 query 与 slot；图查询包含已知实体、允许谓词与受限深度；召回只能针对当前 owner；完成包含拟回答槽位。写入记忆有副作用，应使用独立策略与 R08 的版本比较写入（CAS），不能因为搜索工具成功就顺便自动保存所有结论。
 
 动作验证分三层：结构正确，参数在范围内，状态允许该动作。例如 slot 必须属于任务要求，based_on 必须是当前证据池的 ID，图起点必须已解析或明确作为假设。结构检查通过仍不保证动作有用，效用需要通过执行后新增支持衡量。验证器应该拒绝未知字段，防止模型偷偷塞入 actor 或 budget_override。
 

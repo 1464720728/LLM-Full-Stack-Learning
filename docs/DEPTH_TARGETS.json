@@ -1,5 +1,5 @@
 {
-  "version": "1.1.1",
+  "version": "1.2.0",
   "measurement": "CJK characters excluding fenced code blocks; length alone does not certify quality",
   "entries": [
     {
@@ -244,6 +244,18 @@
     },
     {
       "path": "books/03-model-architectures/16-architecture-study.md",
+      "minimum_prose_cjk": 10000
+    },
+    {
+      "path": "books/03-model-architectures/18-loop-transformer.md",
+      "minimum_prose_cjk": 10000
+    },
+    {
+      "path": "books/03-model-architectures/19-minimax-msa2.md",
+      "minimum_prose_cjk": 10000
+    },
+    {
+      "path": "books/03-model-architectures/20-architecture-axes.md",
       "minimum_prose_cjk": 10000
     },
     {

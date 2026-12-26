@@ -40,6 +40,18 @@ def causal_attention(q, k, v):
 def linear_step(s, z, q, k, v):
     raise NotImplementedError("M-P3")
 
+def loop_visits(before, middle, after, cycles):
+    raise NotImplementedError("M-P4")
+
+
+def select_visible(scores, position, width, budget):
+    raise NotImplementedError("M-P5")
+
+
+def prediction_pairs(owners, extra):
+    raise NotImplementedError("M-P6")
+
+
 def page_count(tokens, block_size):
     raise NotImplementedError("S-P1")
 

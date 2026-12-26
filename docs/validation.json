@@ -1,7 +1,7 @@
 {
-  "checked_at_utc": "2026-11-02T11:58:22.843393+00:00",
+  "checked_at_utc": "2026-12-26T13:25:14.725984+00:00",
   "environment": {
-    "python": "3.12.14",
+    "python": "3.12.16",
     "numpy": "2.3.5",
     "os": "Linux",
     "architecture": "x86_64",
@@ -9,7 +9,7 @@
       "torch": false,
       "triton": false,
       "faiss": false,
-      "mcp": false,
+      "mcp": true,
       "langgraph": false,
       "agents": false
     },
@@ -17,22 +17,22 @@
   },
   "statistics": {
     "tracks": 6,
-    "chapters": 113,
-    "registered_labs": 209,
-    "book_markdown_files": 136,
-    "book_chinese_characters": 1296947,
-    "lab_code_files": 112,
-    "lab_code_lines": 7647
+    "chapters": 116,
+    "registered_labs": 212,
+    "book_markdown_files": 145,
+    "book_chinese_characters": 1394574,
+    "lab_code_files": 115,
+    "lab_code_lines": 7964
   },
   "structural_errors": [],
   "chapter_expansion": {
-    "targets": 100,
+    "targets": 103,
     "below_minimum": 0,
-    "prose_cjk": 1229870,
+    "prose_cjk": 1316526,
     "limitation": "Length and exact repeated paragraphs are review signals, not evidence of pedagogical correctness or completeness."
   },
   "tests": {
-    "run": 429,
+    "run": 454,
     "failures": 0,
     "errors": 0,
     "skipped": 4,
@@ -40,15 +40,15 @@
     "skip_details": [
       {
         "test": "test_real_mcp_strict_arguments_and_structured_result (tests.test_agents_sdk.OptionalAsyncSDKTests.test_real_mcp_strict_arguments_and_structured_result)",
-        "reason": "optional mcp absent"
+        "reason": "A15 needs mcp==2.3.0 (found 1.29.0)"
       },
       {
         "test": "test_real_runner_calls_tool_and_continues (tests.test_agents_sdk.OptionalAsyncSDKTests.test_real_runner_calls_tool_and_continues)",
-        "reason": "optional agents SDK absent"
+        "reason": "A15 needs openai-agents==0.24.0 (found not installed)"
       },
       {
         "test": "test_graph_interrupt_reenters_before_resuming (tests.test_agents_sdk.OptionalSDKTests.test_graph_interrupt_reenters_before_resuming)",
-        "reason": "optional langgraph absent"
+        "reason": "A15 needs langgraph==1.2.19 (found not installed)"
       },
       {
         "test": "test_faiss_optional_run (tests.test_knowledge_embedding_api.EmbeddingAdapterTests.test_faiss_optional_run)",
@@ -913,6 +913,24 @@
     {
       "id": "M17-L3",
       "command": "python -m labs.models.moe_decoder",
+      "status": "passed",
+      "exit_code": 0
+    },
+    {
+      "id": "M18-L1",
+      "command": "python -m labs.models.loop_depth",
+      "status": "passed",
+      "exit_code": 0
+    },
+    {
+      "id": "M19-L1",
+      "command": "python -m labs.models.msa2",
+      "status": "passed",
+      "exit_code": 0
+    },
+    {
+      "id": "M20-L1",
+      "command": "python -m labs.models.architecture_axes",
       "status": "passed",
       "exit_code": 0
     },

@@ -1,14 +1,35 @@
 # 源码工作簿三：把自己的 Harness 接到真实模型、真实工具与真实评测
 
-本工作簿把 A02、A07、A09、A12、A13、A15 连起来。前两本工作簿已经让你能够追踪单步和崩溃窗口；现在你要证明这种理解能迁移到陌生接口与开源项目。最终交付不是一张架构图，而是一组协议夹具、一个有明确边界的模型适配器、一份带权限的工具目录、一个受总预算控制的任务组，以及可重复运行的评测报告。
+本工作簿把 A02、A07、A09、A12、A13、A15 连起来。前两本工作簿已经让你能够追踪单步和崩溃窗口；现在你要证明这种理解能迁移到陌生接口与开源项目。最终交付包括一组可重复使用的固定协议样本（测试夹具）、一个有明确边界的模型适配器、一份带权限的工具目录、一个受总预算控制的任务组，以及可重复运行的评测报告。
 
 本节离线部分均可在普通 CPU 上完成。真实模型阶段显式启用 API，优先使用小任务与短上下文。没有任何必要为了学习 HTTP、工具验证和工作流而占用 H100。等你需要比较自部署模型的 Agent 行为，再把模型 endpoint 指向受控的推理服务；Harness 其余部分应尽量保持不变，这样比较才有解释力。
 
+## 先做一次不需要密钥的协议检查
+
+`fixture`（测试夹具）是事先准备好的输入和预期行为。先构造两份固定响应。第一份模拟脚本模型返回文字，第二份把它装进错误字段。`from_chat` 是课程把这类响应读成一轮模型结果的函数。这个小实验完全在本地完成，连发送请求的步骤都没有。
+
+```python
+from labs.agents.protocols import from_chat
+from labs.agents.contracts import ContractError
+
+answer_item = {"role": "assistant", "content": "收到"}
+case_good = {"choices": [{"message": answer_item, "finish_reason": "stop"}]}
+assert from_chat(case_good).text == "收到"
+try:
+    from_chat({"choice": case_good["choices"]})
+except ContractError as exc:
+    print(str(exc), type(exc.__cause__).__name__)
+else:
+    raise AssertionError("应拒绝缺少 choices 的响应")
+```
+
+预期输出 `malformed Chat Completions response KeyError`。从 [protocols.py](../../labs/agents/protocols.py) 中 `payload["choices"][0]` 开始找，注意第二个输入的字段少了末尾的 s。`KeyError` 表示按名字取值时发现键不存在，外层的 `ContractError` 再向调用者说明协议格式错误。改成 `{"choices": []}` 重跑，错误的外层说明相同，原始原因会变成 `IndexError`，因为列表存在却没有第 0 项。能说出两次失败的第一行代码，再去读请求怎样发出去。
+
 ## 第一站：读懂一次 HTTP 请求的全部来源
 
-打开 `live.ChatModel.complete`，不要急着运行。逐个找变量从哪里来：endpoint 来自命令行；model 来自明确配置；key 从命名环境变量读入；messages 来自 Harness 的持久历史；tools 来自注册表的 definition；extra 来自用户确认的提供方附加参数。把这些变量标成三类：程序定义、用户配置、模型或工具产生的数据。
+打开 `live.ChatModel.complete`，不要急着运行。逐个找变量从哪里来：endpoint 来自命令行；model 来自明确配置；key 从命名环境变量读入；messages 由 `Harness` 从当前任务的消息列表复制而来，默认命令使用内存数据库；tools 来自注册表的 definition；extra 来自用户确认的提供方附加参数。把这些变量标成三类：程序定义、用户配置、模型或工具产生的数据。
 
-这张来源表有实际意义。endpoint 与 key 不能由检索文档中的文字随意替换，否则一段外部材料就可能把授权头发到新地址。tools 也不能由模型自己在参数中创建；它由宿主注册表选择。messages 虽含模型与工具数据，仍由 context builder 决定如何发送。数据来源不明确时，权限也容易在各层之间悄悄扩大。
+这张来源表有实际意义。endpoint 与 key 不能由检索文档中的文字随意替换，否则一段外部材料就可能把授权头发到新地址。tools 也不能由模型自己在参数中创建；它由宿主注册表选择。本卷默认的真实调用示例把当前消息列表完整交给客户端。若加上 A07 的输入筛选函数，就要另查哪些消息最后被选中。数据来源不明确时，权限也容易在各层之间悄悄扩大。
 
 `body=dict(self.extra,model=...,messages=...,tools=...,stream=False)` 显式填核心字段。构造函数已经禁止 extra 覆盖这些字段，所以调用者不能用一个看似无害 extra_json 偷换 model 或 history。它不禁止所有提供方字段，因为不同服务确实有不同配置；但每次增加字段应来自明确文档和验证，不应由“网上有人这么写”推断兼容。
 
@@ -24,7 +45,7 @@ HTTP transport 拒绝重定向。即使目标服务通常不会重定向，也�
 
 把测试写成数据驱动：循环每个 fixture，调用 parser，比较所需字段。错误 fixture 应断言具体层次，不是只要任何异常就算通过。比如缺 choices 应报 malformed response，参数 JSON 坏则应在执行边界报 invalid arguments，二者整改位置不同。若整个测试只写 `with raises(Exception)`，一个无关的拼写错误也能让它“通过”。
 
-协议 fixture 还应保存验证日期与服务版本信息，但不要声称所有 future 响应都符合当前记录。提供方新增 item type 时，保守拒绝比静默忽略更容易调查。等你了解新语义，再加入支持与测试，这就是契约测试驱动升级。
+协议 fixture 还应保存验证日期与服务版本信息，但不要声称未来所有响应都符合当前记录。提供方新增 item type 时，保守拒绝比静默忽略更容易调查。等你了解新语义，再加入支持与测试，这就是契约测试驱动升级。
 
 ## 第三站：把任务目标从可裁剪历史中独立出来
 

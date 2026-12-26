@@ -4,9 +4,28 @@
 
 本工作簿的阶段参考位于`labs/foundations/workshop/step01_loop.py`至`step05_cli.py`。它们是完整可执行的教学阶段，不是未完成占位。最后的工业化程度仍以F15项目合同为准。所有步骤CPU即可，不需要API和GPU。
 
+## 先认清两条运行路线
+
+你自己写的文件叫 `.practice/workbook-a/reporter.py`。仓库提供的第一份答案叫 [step01_loop.py](../../labs/foundations/workshop/step01_loop.py)。先练习读出下面两条命令的最后一部分，等 A0 建好文件再执行。
+
+| 你要看谁的结果 | 在仓库根目录输入 |
+|---|---|
+| 自己刚保存的程序 | `python .practice/workbook-a/reporter.py` |
+| 仓库附带的阶段答案 | `python -m labs.foundations.workshop.step01_loop` |
+
+在自己的文件最上面临时写 `print("这是我的版本")`。若第一条能看见这行，第二条没有，说明你已经能分清两份程序。若你每次修改都跑第二条，就只会看见参考答案。下面继续使用 F01 里选好的解释器。
+
 ## A0 建立你的工作台，而不是修改系统目录
 
-从仓库根目录打开终端：
+从仓库根目录打开终端，只选一组。Windows PowerShell 可以这样做。
+
+```powershell
+New-Item -ItemType Directory -Force -Path .practice/workbook-a
+python --version
+python -c "from pathlib import Path; print(Path.cwd())"
+```
+
+Linux 或 WSL 中用 Bash。
 
 ```bash
 mkdir -p .practice/workbook-a

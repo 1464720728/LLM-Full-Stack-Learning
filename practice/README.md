@@ -1,4 +1,4 @@
-# 从空白实现开始的 18 道可评分练习
+# 从空白实现开始的 21 道可评分练习
 
 各章还有大量手算、阅读、修改、排错与项目任务。本目录额外提供 **空白接口 → 自动反馈 → 完整参考实现** 的闭环，避免只会运行现成代码。所有题目 CPU／离线可做，需要 NumPy。
 
@@ -13,7 +13,7 @@ python -m practice.grade --module practice.my_work --task F-P1
 
 PowerShell 使用 `Copy-Item practice/starter.py practice/my_work.py`。然后用编辑器打开 `practice/my_work.py`，只实现 `parse_jsonl`，保存，再运行评分。未完成题目会提示 `NotImplementedError`，这是明确设计的练习状态，不是课程实验损坏。
 
-可以在同一命令传多个 `--task`。省略时检查全部 18 题。查看标准答案前，先写自己的输入、预期和错误分析。全部参考实现位于 [solutions.py](solutions.py)，评分实现位于 [grade.py](grade.py)。
+可以在同一命令传多个 `--task`。省略时检查全部 21 题。查看标准答案前，先写自己的输入、预期和错误分析。全部参考实现位于 [solutions.py](solutions.py)，评分实现位于 [grade.py](grade.py)。
 
 ```bash
 python -m practice.grade --module practice.my_work --task M-P1 --task M-P2
@@ -96,6 +96,33 @@ records 每条含 tenant、allowed、deleted。只返回 tenant 匹配、未删�
 
 单 token 情况输出应等于 v，因为分子分母中的 qᵀk 抵消。两个 token 时可以直接用两项加权平均对照。参考实现用 outer 和矩阵乘法。进阶题解释为什么这个函数不是 softmax attention 的精确替代；状态固定大小也不意味着保留了任意历史查询需要的全部信息。
 
+## M-P4　循环层的第一次调用在哪里
+
+先读 [M18](../books/03-model-architectures/18-loop-transformer.md) 第 2、4 节。在 `loop_visits(before, middle, after, cycles)` 中根据开头、核心、收尾层数与核心趟数列出调用顺序。每次调用返回一对整数 `(实际层号, 该层第一次被调用的序号)`，整个结果是按执行次序排列的元组列表。两种编号都从零开始。四个参数都要求 Python 整数，布尔值不算。首尾长度可以为零，核心与趟数至少一，非法参数抛 `ValueError`。
+
+手算 `(1,2,1,2)`。实际层号依次为 0、1、2、1、2、3。层 1 再次出现时沿用第一次的调用序号 1，层 3 直到最后才出现，所以答案末项是 `(3,5)`。解题时把初次出现的位置存在字典里。错误样例是每次都用层号作第二项，只在收尾才可能露馅。
+
+## M-P5　按块挑选，按位置返回
+
+先做 [M19](../books/03-model-architectures/19-minimax-msa2.md) 的卡片题。`select_visible(scores, position, width, budget)` 接收每块一个有限分数的列表、当前绝对下标、每块位置数和总块预算。下标非负，后两项为正，均要求 Python 整数且排除布尔。输入至少覆盖所有可见块，未来完整块即使给了高分也不参加。首块和当前块必选，重合只算一块。其余块先取分数大的，同分取编号小的，直到用满预算或无块可选。不要修改输入。返回所有入选且可见的位置下标，升序、不重复。参数越界、分数不足或预算放不下必选项都抛 `ValueError`。
+
+给 `[0,3,0,1,999]`、当前下标 6、块宽二、预算三。先圈出块 0 和 3，再从 1 和 2 中挑 1，返回 `[0,1,2,3,6]`。输出里出现 7 是末块裁剪出错，出现 8 是候选范围出错。这里已经给定可见块的正确分数，自己扩展池化时还要让当前块分数只使用可见行。
+
+## M-P6　打包文本中的训练对
+
+读完 [M20](../books/03-model-architectures/20-architecture-axes.md) 第 5、9 节再写 `prediction_pairs(owners, extra)`。每个位置对应一个非负整数文档号或 `None` 空位，额外预测步数必须是非负 Python 整数且排除布尔，否则抛 `ValueError`。对每个来源下标 i，目标 j 为 i 加一再加 extra。两端和中间所有位置必须属于同一连续文档，不能经过空位。按 i 递增返回 `(i,j)` 的列表。没有合法训练对时返回空列表。
+
+`[0,0,0,1,1,1,1,None,None]` 在额外一步时应得到 `[(0,2),(3,5),(4,6)]`。把输入换成 `[0,1,0]`，首尾编号一样，但中间已经切换文档，结果应为空。最简单的方法是遍历每个范围，快一点可以一直记住当前文档从哪里开始。
+
+### 怎样给这三题评分
+
+```bash
+python -m practice.grade --module practice.my_work --task M-P4 --task M-P5 --task M-P6
+```
+
+已有旧版 `my_work.py` 时，只把 [starter.py](starter.py) 里的三个新函数复制进去，避免覆盖自己之前写好的答案。运行后先读失败题号，再把它的最小例子写成一条断言。可以逐题对照 [solutions.py](solutions.py) 与 [grade.py](grade.py)。
+
+
 ## S-P1：分页计数
 
 tokens 为非负整数，block_size 为正整数，返回向上取整页数。0 token 需要 0 页；4 token、block=4 需要 1 页；5 token 需要 2 页。不能用普通除法结果再向下取整。
@@ -134,4 +161,4 @@ Q/K/V 为二维，Q/K 特征维相同，K/V 长度相同；允许 query 长度�
 
 ## 做完以后
 
-选一题写一个测试中没有的反例。把输入缩到最小，说明它为什么能抓住某一种错误。然后从空白文件重新实现那一题，并在对应章节记录自己的证据。不要把“我导入了 solutions，18题全过”记成掌握；评分只验证调用到的函数行为。
+选一题写一个测试中没有的反例。把输入缩到最小，说明它为什么能抓住某一种错误。然后从空白文件重新实现那一题，并在对应章节记录自己的证据。不要把“我导入了 solutions，21 题全过”记成掌握；评分只验证调用到的函数行为。

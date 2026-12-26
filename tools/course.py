@@ -39,6 +39,30 @@ def catalog(root: Path = ROOT) -> tuple[list[dict], list[dict]]:
     return tracks, chapters
 
 
+def glossary(root: Path = ROOT):
+    """Read the same three-column rows learners see on GitHub."""
+    for line in (root / "docs" / "TERMS.md").read_text(encoding="utf-8").splitlines():
+        if not line.startswith("| ") or "](../books/" not in line:
+            continue
+        terms, explanation, lesson = (part.strip() for part in line.strip("|").split("|"))
+        ident, path = lesson[1:-1].split("](../", 1)
+        yield terms, explanation, ident, path
+
+
+def lookup_term(query: str, root: Path = ROOT):
+    query = query.strip().casefold()
+    if not query:
+        raise ValueError("请输入想查的术语")
+    exact, partial = [], []
+    for entry in glossary(root):
+        names = entry[0].casefold()
+        if query in names.split(" / "):
+            exact.append(entry)
+        elif query in names:
+            partial.append(entry)
+    return exact or partial
+
+
 def safe_path(root: Path, value: str) -> Path:
     path = (root / value).resolve()
     if not path.is_relative_to(root.resolve()):
@@ -187,6 +211,8 @@ def main(argv: list[str] | None = None) -> int:
     nx.add_argument("--track", choices=list(TRACKS))
     ls = sub.add_parser("lesson", help="显示章节入口和实验")
     ls.add_argument("id")
+    term = sub.add_parser("term", help="按中文、英文或缩写查词，查看例子和建议回读章节")
+    term.add_argument("query")
     sr = sub.add_parser("search", help="检索教材正文")
     sr.add_argument("query")
     sr.add_argument("--limit", type=int, default=20)
@@ -243,10 +269,22 @@ def main(argv: list[str] | None = None) -> int:
         if chapter is None:
             raise ValueError(f"unknown chapter: {args.id}")
         print(chapter["id"], chapter["title"])
-        print("Read:", chapter["path"])
-        print("Prerequisites:", ", ".join(chapter["prerequisites"]) or "none")
+        print("阅读文件", chapter["path"])
+        review = Path(chapter["path"]).parent / "READING_REVIEW.md"
+        if (ROOT / review).is_file():
+            print("本卷难点与补习入口", review.as_posix())
+        print("先修建议", "、".join(chapter["prerequisites"]) or "从这里起步")
         for lab in chapter["labs"]:
             print(f"  {lab['id']}: {lab.get('title', '')}\n    {lab['command']} [{lab.get('hardware', 'cpu')}, network={lab.get('network', False)}]")
+        return 0
+    if args.action == "term":
+        found = lookup_term(args.query)
+        for terms, explanation, ident, path in found:
+            print(terms)
+            print(explanation)
+            print(f"回到 {ident} 练习  {path}")
+        if not found:
+            print("词表没有这一项。可用 python tools/course.py search 关键词 --limit 5 查正文。")
         return 0
     if args.action == "search":
         if args.limit <= 0:

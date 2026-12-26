@@ -2,6 +2,31 @@
 
 > 先修 F04、F05、F10。离线模型实验：`python -m labs.foundations.container_model`。真实Docker步骤是明确的手动拓展，不会在自动测试中拉镜像或启动容器。
 
+## 删除一个容器后，作业还在吗
+
+想象课程给了你一个可以反复使用的 Python 环境。环境中原有 `/app/version`，记录版本 1。拿它开一份练习，把版本改成 2，又在 `/data/progress` 写下今天学到哪里。第二天从原环境重新开一份练习，哪些改动会留下来？
+
+先给这里的几样东西起名字。用于开新环境的文件和启动配置合起来叫镜像。按它创建的一份实例叫容器。每份容器可以有自己记录变动的可写层。还可以把另外一块能独立保存的数据接到容器内某个目录，这个动作叫挂载。例子里挂到 `/data` 的这块存储叫数据卷。我们先用普通字典演示，无需安装 Docker。
+
+```python
+from labs.foundations.container_model import Container
+image = {"/app/version": "1"}
+notes = {}
+a = Container(image, volume=notes)
+a.write("/app/version", "2")
+a.write("/data/progress", "F13")
+b = Container(image, volume=notes)
+print(a.read("/app/version"), b.read("/app/version"))
+print(b.read("/data/progress"))
+print(image, notes)
+```
+
+`image` 与 `notes` 最初是两份字典。创建 `a` 时把 `notes` 交给它。第一个 `write` 的路径在卷外，写进 `a` 自己的可写层。第二个路径以 `/data/` 开头，这个教学模型约定将它写入 `notes`。创建 `b` 时再传入同一份 `notes`。于是第一行输出 `2 1`，第二行是 `F13`，最后能查到 `image` 里的版本仍是 1。
+
+**练习。** 如果把创建 `b` 的那行改成 `b = Container(image)`，会不会打印空字符串？不会。在这个模型中它得到新空字典，读取不存在的 `/data/progress` 会报 `KeyError`。原来的 `notes` 仍然有记录。排查“数据丢了”时，先核对新容器接的是哪个卷。
+
+真实 Docker 中，停止并重新启动同一个容器，一般仍能看到它的可写层。删除该容器再创建，旧层才不会带过来。本例从头到尾只创建了两个实例，没模拟进程停止和删除。想实际操作时先读第 9 节，弄清当前命令会交给哪台机器的 Docker 后台服务执行，再回到前面的构建练习。
+
 ## 1. 把四个常混淆的名字拆开
 
 Docker是一套构建与运行容器的工具体系；镜像是一份只读模板；容器是从镜像创建出来的运行实例，通常有自己的可写层、配置和进程；Compose是描述并管理一组服务配置的工具。它们不是同义词。
@@ -82,7 +107,7 @@ Docker组访问在许多部署中相当于很高的主机控制能力，因此�
 
 **F13-2 tag与digest。** 为什么复现nightly时应记录digest？答案：tag可移动，digest固定内容；本地名字与内容标识不是一一永恒对应。
 
-**F13-3 只读挂载。** 设计一个只读取输入日志的容器调用，输入bind mount为只读。验收：不挂载整个用户目录，不把密钥放进镜像。
+**F13-3 只读挂载。** 只把自己的练习日志目录接到容器中，请容器读一行。用主机路径直接挂入容器的方式叫绑定挂载（bind mount）。参考第 13 节的完整命令。`source` 选运行 Docker 后台服务那台机器的 `practice-data` 目录，`target=/data` 是程序在容器里看到的位置，`readonly` 禁止通过这个挂载写回。后文还有反向验证，尝试创建新文件应该失败。不要挂载整个用户目录，也不要把密钥放进镜像。
 
 **F13-4 构建边界。** 解释为什么只COPY课程需要的包比COPY整个仓库更清楚。答案：缩小输入范围与意外带入内容，但.dockerignore仍用于减少构建上下文传输。
 
@@ -94,7 +119,7 @@ Docker组访问在许多部署中相当于很高的主机控制能力，因此�
 
 **F13-8 Compose阅读。** 打开提供的compose.yaml，解释service、image、build、command与profiles。答案：profile使练习服务显式选择；up启动的是实例，不是“安装镜像到主机系统”。
 
-## 掌握门槛
+## 第一轮自查，接下来核对自己的 Docker 环境
 
 你能预测镜像、容器层与volume的生命周期，能构建一个最小非GPU工具镜像，能明确解释端口和挂载两侧路径，并能只清理自己的资源。
 

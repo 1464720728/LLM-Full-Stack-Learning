@@ -1,5 +1,27 @@
 # K08 Triton编程模型：把一块数据写清楚，再理解它如何落到GPU
 
+## 先在纸上展开一个程序实例
+
+Triton 是用接近 Python 的写法描述 GPU 计算的一种工具。你写一段“这次处理哪些位置、取什么值、做什么运算”的代码。启动时，同一段代码会有许多份各自带着编号的工作，称为程序实例（program）。一个实例可以一次描述整组位置。具体由多少线程执行、哪个线程负责哪个数，还要看编译后的分配。
+
+总长度 6，每个实例负责 4 项。编号 0 处理 0 至 3，编号 1 生成 4 至 7。最后两项超出了数组。给每个候选位置配一个真假值，就得到掩码（mask）。它要在访问数据之前起作用。
+
+```python
+# reading-lab: K08
+intro_data = [10, 11, 12, 13, 14, 15]
+intro_pid, intro_block = 1, 4
+intro_indices = [intro_pid * intro_block + j for j in range(intro_block)]
+intro_mask = [i < len(intro_data) for i in intro_indices]
+intro_loaded = [intro_data[i] if valid else 0
+                for i, valid in zip(intro_indices, intro_mask)]
+assert intro_mask == [True, True, False, False]
+assert intro_loaded == [14, 15, 0, 0]
+```
+
+这段 Python 模拟读取。`tl.program_id(0)` 取得第一个网格方向上的实例编号，`tl.arange(0, BLOCK)` 给出块内的一组编号，对应上面循环里所有的 `j`。用 `tl.load(..., mask=..., other=0)` 才能在读的时候保护地址，无效项在结果里填零。
+
+**改一处试试。** 先写 `[intro_data[i] for i in intro_indices]`，再挑出有效值，为什么来不及？当 `i=6` 时列表读取已经失败。即使后面有条件选择，先发生的读取仍然有问题。写回时也要带掩码，避免多写两个位置。
+
 Triton让程序员以一块张量为单位描述计算，再由编译器将这块工作分配到GPU线程、寄存器与指令。它降低了手写标量线程代码的负担，但没有消除地址、边界、数值与并行正确性问题。本章从普通Python函数和数组开始，逐步写出可解释的Triton程序，并明确哪些事实可以由源码推导，哪些必须查看编译产物或实际测量。
 
 先完成K01至K07。尤其要能区分元素偏移与字节偏移、逻辑shape与物理stride、归约中性值与输出mask。没有GPU环境时，可以完成本章全部地址模拟、广播推导和CPU验收；设备代码需要安装匹配的框架、Triton与驱动后再编译运行，不能把跳过执行记为成功。
@@ -10,7 +32,9 @@ Triton让程序员以一块张量为单位描述计算，再由编译器将这�
 
 普通Python函数在主机上执行，可以检查参数、分配张量、选择配置并启动设备任务。Triton Kernel函数虽然使用Python语法书写，却会经过编译生成设备代码；它不是由Python解释器在GPU上逐条执行。两者可以出现在同一个文件中，但执行位置和可用操作不同。
 
-例如wrapper读取x.numel得到元素数，创建输出张量，决定一共启动多少个program；Kernel内部用program编号计算自己负责的元素偏移，读取数据并写结果。wrapper中的列表、字典、异常与打印不应自动当作设备代码可用功能。反过来，tl.load与tl.program_id也不是普通NumPy操作。
+外层包装函数（wrapper）运行在主机端。它调用 `x.numel()` 得到元素个数，创建输出张量，再决定启动几个程序实例。内核运行在设备端，用 `tl.program_id` 取得自己的编号，算出所负责的地址，用 `tl.load` 读取数据，处理后写回。
+
+如果看见普通 Python 列表、字典、异常处理或打印，先确认它出现在哪一侧。包装函数中能用的写法不一定能编译成设备代码。反过来，直接把 `tl.load` 放进普通 NumPy 循环，也没有对应的设备执行环境。
 
 这种分层意味着很多错误应在host尽早拒绝。输入设备不同、shape不匹配、dtype不支持、stride不符合合同，都不应等到GPU越界或编译失败才暴露。一个清晰的wrapper是算子实现的一部分，不是可以省略的“样板代码”。
 

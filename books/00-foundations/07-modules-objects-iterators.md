@@ -1,6 +1,43 @@
 # F07 模块、对象、迭代器与接口：从一个文件走到可维护的程序
 
-> 先修 F06；本章不是一天的任务。先完成模块和实例，再学迭代协议，最后写可替换的组件。离线实验：`python -m labs.foundations.objects`、`python -m labs.foundations.iterators`。本章的小文件实验均放进你自己的练习目录，不覆盖课程文件。
+> 先修 F06；本章不是一天的任务。先完成模块和实例，再学迭代协议，最后写可替换的组件。离线实验：`python -m labs.foundations.objects`、`python -m labs.foundations.iterators`。练习请使用新文件。引用仓库模块时按下方说明选择位置。
+
+## 一次导入、两个对象、三次调用
+
+从这里开始，凡是带 `from labs...` 的整段程序，都可以在仓库根目录新建一个临时文件 `my_reading.py` 来运行。终端也停在根目录，输入 `python my_reading.py`。这样 Python 能从脚本旁边找到 `labs`。如果改放在其他目录却报 `No module named 'labs'`，先检查文件位置。下文自己编写的两文件实验则把两个文件放在同一练习目录。
+
+```python
+from labs.foundations.functions import batches
+packs = batches([8, 9, 10], 2)
+print(packs)
+print(batches.__module__)
+```
+
+沿第一行往右读。从仓库的 `labs` 进入 `foundations`，找到 `functions.py`，把里面叫 `batches` 的函数引进当前文件。运行第二行时才交给它具体的数据。第三行看到 `[[8, 9], [10]]`。第四行输出 `labs.foundations.functions`，这是函数记录的定义位置。我们把这样能按名字载入的代码单元叫作模块。每个模块都有自己的名字表，也叫命名空间。两个模块都可以各有一个 `batches`。
+
+现在假设想分别记下两名同学处理了多少条数据。可以先写 `a = 0`、`b = 0`。如果每个人都要能累加、重置、打印，再加人时就要反复抄这些动作。我们把一人需要的数据和动作写成一个定义，每创建一个对象就有一份个人记录。
+
+```python
+class Counter:
+    def __init__(self):
+        self.total = 0
+
+    def add(self, count):
+        self.total = self.total + count
+
+a = Counter()
+b = Counter()
+a.add(2)
+Counter.add(b, 1)
+a.add(3)
+print(a.total, b.total)
+```
+
+`class` 开始定义一个类。`Counter()` 创建一个具体的计数器，叫作实例。创建时会自动调用 `__init__` 来设初值，`self` 指本次刚创建的那个计数器。`self.total` 表示把合计值记在这个计数器身上。类中定义、通过实例调用的这种函数叫方法。
+
+把 `a.add(2)` 展开看，相当于这里的 `Counter.add(a, 2)`。此时 `self` 指向 `a`，`count` 是 2。下一次特意用展开写法把 `b` 交进去，于是 1 记在另一人身上。最终输出 `5 1`。若报“少一个参数 count”，看有没有写成 `Counter.add(2)`，这个写法会把 2 交给 `self`。
+
+**只改一处。** 把 `b = Counter()` 改成 `b = a`。答案为 `6 6`，因为现在两个名字只指向同一份记录。可以加一句 `print(a is b)` 验证，改动前是 `False`，改动后是 `True`。这和 F06 里两处同时看见同一个列表被清空，原因相同。
 
 ## 1. 模块不是文件夹：名字必须有归属
 

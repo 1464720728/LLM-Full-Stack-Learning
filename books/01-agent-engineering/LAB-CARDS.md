@@ -1,8 +1,27 @@
 # 27 张实操卡：每个实验都从运行走向修改与故障分析
 
-这些卡不是新的抽象目录，而是已有可执行实验的逐题使用说明。所有命令在仓库根目录运行，不调用模型 API、不访问互联网、不使用 GPU。每张卡按三次提交完成：第一次记录预测和实际输出；第二次修改一个机制并加测试；第三次构造故障并证明没有误报成功。源码参考在 `labs/agents/experiments.py`，完整组件在同目录其他文件，故障回归在三个 `tests/test_agents_*.py`。
+这些卡配合 [A01–A15](README.md) 的可执行实验逐题使用。所有命令在仓库根目录运行，不调用模型 API、不访问互联网、不使用 GPU。每张卡按三次提交完成：第一次记录预测和实际输出；第二次修改一个机制并加测试；第三次构造故障并证明没有误报成功。源码参考在 `labs/agents/experiments.py`，完整组件在同目录其他文件，故障回归可从 [主循环测试](../../tests/test_agents_core.py)、[进阶测试](../../tests/test_agents_advanced.py) 和 [评测测试](../../tests/test_agents_evaluation.py) 找起。框架版本另见 [SDK 检查](../../tests/test_agents_sdk.py)。
 
-建议把个人作业放自己的学习分支中，命名为 `study/agents-Axx-主题`。实验输出可以保存到自己的临时目录，但不要把任何真实 API key、公司日志或私有文档提交到公开仓库。课程给的 fixture 全是人工构造，适合公开分享。
+建议把个人作业放自己的学习分支中，命名为 `study/agents-Axx-主题`。实验输出可以保存到自己的临时目录，但不要把任何真实 API key、公司日志或私有文档提交到公开仓库。课程给的固定测试样本（fixture）全是人工构造，适合公开分享。
+
+## 做完第一条命令后，怎样找到那四条消息
+
+先执行 `python -m labs.agents.experiments 01-loop`。命令输出只摘录了总次数和事件名称，完整消息还在程序的状态对象里。打开 [experiments.py](../../labs/agents/experiments.py)，找到 `loop`，它调用了 `arithmetic`，用 `_, s` 接住执行器和状态。下划线是普通变量名，惯例表示这里不再使用该值。练习时给执行器起个名字，便于最后关闭它使用的内存数据库。
+
+```python
+from labs.agents.experiments import arithmetic
+
+runner, state = arithmetic()
+try:
+    print([message["role"] for message in state.messages])
+    print(state.messages[1]["tool_calls"][0]["id"])
+    print(state.messages[2]["tool_call_id"])
+    assert len(state.messages) == 4
+finally:
+    runner.store.close()
+```
+
+第一行应为 `['user', 'assistant', 'tool', 'assistant']`，后两行都是 `c1`。先用下标 1 找第二条消息，再用下标 0 拿它提出的第一个动作。第三条消息带着同一个编号，才知道它回答了哪次调用。现在把 `len(state.messages)` 与 `len(state.events)` 各算一遍。答案是 4 和 6，两次请求模型都分别记录了开始和完成，另有启动与工具完成两个事件。做完这一步再改 L01。
 
 ## L01：画出完整的一轮循环
 

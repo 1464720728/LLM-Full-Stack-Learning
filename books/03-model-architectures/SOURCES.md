@@ -1,6 +1,6 @@
 # 模型卷一手资料与版本边界
 
-核查日：**2026-11-01**。本卷代码为独立教学实现，不复制下列项目实现，不宣称能直接加载其checkpoint。论文公式、模型卡事实与课程自造示例分开呈现；模型规模和性能宣传不作为本地测量结果。
+原有章节的核查日为 **2026-11-01**。M18 至 M20 的资料在本页末尾另列。本卷代码为独立教学实现，不复制下列项目实现，不宣称能直接加载其checkpoint。论文公式、模型卡事实与课程自造示例分开呈现；模型规模和性能宣传不作为本地测量结果。
 
 | ID | 一手来源 | 用途与边界 |
 |---|---|---|
@@ -55,3 +55,25 @@
 | `advanced.clipped_policy_objective` | 标量importance ratio裁剪与解析梯度 | rollout、KL、token mask、分布式GRPO |
 
 这种明确边界使你能把课程代码当正确性工具，再有步骤地进入真实实现，而不会把几个简化函数误认为旗舰系统已经复刻完成。
+
+## 2026-12-26 新增结构的证据与复现实验
+
+先读每行中间一栏，尝试在原文定位同一个对象，再核对最后一栏的实验。下列链接中的 `v1` 指指定的论文版本，`main` 指会随仓库更新的分支。复查线上变更时同时保存查阅日期、字段名和当时所见数值。
+
+| 一手材料 | 要找的依据 | 在课程里怎么检验 |
+|---|---|---|
+| [GLM-5.4 官方结构说明](https://docs.z.ai/guides/llm/glm-5.4) 与 [配置](https://huggingface.co/zai-org/GLM-5.4/raw/main/config.json) | The Loop Architecture 的三项改动。`text_config` 中四个层数与趟数字段，另有局部窗口 | M18 由 26、28、2、24 推导执行次序。逐词元门、首趟稀疏历史与次趟窗口用独立小模型演示 |
+| [Universal Transformer](https://arxiv.org/abs/1807.03819)、[循环深度与潜在推理](https://arxiv.org/abs/2502.05171)、[Ouro](https://arxiv.org/abs/2510.25741) | 跨步参数共享、改变推理深度、学习停止分别需要什么设计 | M18 把次数固定与允许可变分开，完整缓存对照可改成一、二、三趟。没有训练退出策略 |
+| [MiniMax M4](https://arxiv.org/html/2612.11484v1)、[前代 MSA](https://arxiv.org/abs/2612.07395)、[开源实现](https://github.com/MiniMax-AI/MSA) | 报告 第 2.1 节中式 1 至 6 的主键与值、压缩选择、提前取材，第 2.2 节的视觉分组 | M19 比较两代预算，分开测试选块、取原行、分头归一化和流式封存。视觉例子只数位置。上游设备内核作阅读任务 |
+| [Mixture-of-Depths](https://arxiv.org/abs/2404.02258) | 比较同一层内不同位置分配到的计算量，查推理时怎样处理因果性 | M20 用未来数扰动整段选择，前缀规则和固定阈值是分析对照 |
+| [Engram](https://arxiv.org/html/2601.07372v1) 与 [Gated DeltaNet](https://arxiv.org/abs/2412.06464) | 局部组合寻址和上下文控制，对照改变递推状态的写入规则 | M20 观察碰撞、门和逐步更新，完整模型还有多分支、投影、归一化等实现细节 |
+| [DeepSeek-V3](https://arxiv.org/html/2412.19437v1) 第 2.2 节与 [LLaDA](https://arxiv.org/abs/2502.09992) | 逐级辅助预测的真值偏移，对比遮盖条件下的恢复 | M20 检查标签下标、跨文档边界、损失与填空次序。分数由本地示例提供 |
+
+`loop_depth.py`、`msa2.py`、`architecture_axes.py` 都与教材一起版本化。阅读产品说明时可先按机制提出假设，定位到配置或报告后再写可复算的数字。硬件吞吐量和质量指标需要另做实验。
+
+
+### 亲自确认示例代码对应哪一代
+
+1. 在 [GLM-5.4 配置页](https://huggingface.co/zai-org/GLM-5.4/blob/main/config.json) 查看文件记录。本次所见配置文件标示的[初次提交](https://huggingface.co/zai-org/GLM-5.4/commit/cd20088dd857fdd2f08cf7a040e7d82a1133e32c) 为 §cd20088§。若以后字段变化，先按 M18 的四项摘记做练习，再计算新版本的排程。
+2. 阅读 [MiniMax 主分支取样提交的说明](https://github.com/MiniMax-AI/MSA/blob/3418b9cf6811c501b75efb6a399c42713d65a8f8/README.md)。页面顶部介绍 MSA2，后面的 MSA 示例才有 §page_size, topk = 128, 16§。在 [api.py](https://github.com/MiniMax-AI/MSA/blob/3418b9cf6811c501b75efb6a399c42713d65a8f8/python/fmha_sm100/api.py) 搜 §sparse_topk_select§，函数要求 §topk§ 等于 16。用 [强制首尾块测试](https://github.com/MiniMax-AI/MSA/blob/3418b9cf6811c501b75efb6a399c42713d65a8f8/tests/smoke/test_sparse_topk_forced.py) 检查这些参数的含义。把 128 直接作为这个函数的 `topk` 会触发限制。
+3. 同页还提及由社区独立维护的分支。本次看到的 [nv_dev 说明快照](https://github.com/MiniMax-AI/MSA/blob/6cf16657b22e7bf9fdaf9e8f6dc9b07b09027a6b/README.md) 列出的主题为 MSA v1 和 M3.1 High-TPS。请先确认实际文件和函数支持的结构，再决定能否使用。M19 的 MSA2 定义以 M4 技术报告为准，课堂实验使用本地 NumPy。

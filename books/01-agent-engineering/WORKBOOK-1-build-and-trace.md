@@ -2,6 +2,19 @@
 
 这是一节需要打开编辑器、反复停下来画表的长实验。建议分三次完成，每次只做到自己能不看答案复写的阶段。阅读 A01–A04 后开始，A10 后再做后半部分。最终目标是你能读懂 `runtime.py` 的每条主路径，知道哪个对象被谁改变，为什么改变，以及崩溃时会留下什么。
 
+## 先拿一张纸追踪变量
+
+第一次只画三列，“正在执行哪行”“变量是什么类型”“列表变成几项”。`history[-1]` 从末尾取最后一条消息，后面的 `["role"]` 再从该字典里取出消息作者。`return a, b` 把两个值装入一个元组交还给调用者。左边写 `answer, history = ...` 就按先后顺序拆到两个变量里。先记录自己的预测，再用下面的表核对。
+
+| 停下来的位置 | 最后一条消息由谁产生 | 此时 `history` 长度 | 还需做什么 |
+|---|---|---|---|
+| 刚进入 `run`，建好列表 | 用户 | 1 | 让脚本模型做第一次选择 |
+| 追加动作 | 助手 | 2 | 让执行函数处理请求 |
+| 追加观察结果 | 工具 | 3 | 把结果交还脚本模型 |
+| 准备返回最终答案 | 工具 | 3 | 这份短程序直接返回最终文本 |
+
+再动手改一处。在最终 `return` 前追加 `history.append({"role": "assistant", "content": action["text"]})`，重新运行。第一行仍应是 42，第二行变成 4。回答本身相同，保留下来的记录不同。[实操卡 L01](LAB-CARDS.md) 使用的课程执行器会保留最后一条消息。
+
 ## 任务 1：先不使用任何类
 
 把下面代码抄到自己的练习文件，先不要运行。预测输出顺序，再逐行解释：
@@ -157,15 +170,33 @@ h.step(s); inspect("final")
 输入验证保护工具函数不接收错误参数，输出验证保护调用方不接收错误实现结果。完整参考实现位于 `advanced_solutions.output_checked`，它只允许包装纯工具。请先自己写，再对照下面核心逻辑：
 
 ```python
-result = tool.function(arguments)
+from labs.agents.contracts import ContractError, Tool, object_schema, validate
+
+def checked_demo(tool, arguments, output_schema):
+    if tool.side_effect:
+        raise ContractError("仅支持无外部副作用的工具")
+    validate(arguments, tool.schema)
+    result = tool.function(arguments)
+    try:
+        validate(result, output_schema)
+    except ContractError as exc:
+        raise RuntimeError("tool output contract failed") from exc
+    return result
+
+bad = Tool("answer", "数字", object_schema({}), lambda args: "42")
+good = Tool("answer", "数字", object_schema({}), lambda args: 42)
+expected = {"type": "integer"}
 try:
-    validate(result, output_schema)
-except ContractError as exc:
-    raise RuntimeError("tool output contract failed") from exc
-return result
+    checked_demo(bad, {}, expected)
+except RuntimeError as failure:
+    assert isinstance(failure.__cause__, ContractError)
+    print(failure)
+else:
+    raise AssertionError("错误类型漏检")
+assert checked_demo(good, {}, expected) == 42
 ```
 
-这里使用 RuntimeError 表达工具输出实现错误；即使内部继续使用 ContractError，执行器也会依据异常发生在调用后的作用域把它归类为 tool_failed，不会告诉模型“你传错参数了”。纯工具没有外部副作用，可以作为 tool_failed 观察处理。若包装副作用工具，输出验证失败发生在效果之后，需要不确定性处理，所以参考包装器明确拒绝副作用，而不是隐藏这一复杂度。
+这段可以独立运行。`try` 没出异常才会进入 `else`，此时本应拦住的字符串竟通过了，测试就应失败。正常会打印 `tool output contract failed`。`raise ... from exc` 保留原来的校验错误，之后能从 `__cause__` 找到它。这里把输入检查也写在函数里，便于单独练习。仓库的 `output_checked` 返回一个包装后的新工具，输入是由运行器统一检查的。这里使用 RuntimeError 表达工具输出实现错误。即使内部继续使用 ContractError，执行器也会依据异常发生在调用后的作用域把它归类为 tool_failed，不会告诉模型“你传错参数了”。纯工具没有外部副作用，可以作为 tool_failed 观察处理。若包装副作用工具，输出验证失败发生在效果之后，需要不确定性处理，所以参考包装器明确拒绝副作用，而不是隐藏这一复杂度。
 
 测试方法：构造一个应返回整数的函数却返回字符串，断言错误类别；再改成返回42，断言正常结果。这个测试比“函数能调用”更接近真实接口维护：你在下游接入新版服务时，返回类型改变会被立即发现。
 

@@ -1,6 +1,28 @@
 # A15 真实协议与框架：把自写 Agent 接出去，并能沿源码修改回来
 
-本章把前十四章连成一条可交付的工程路线。你已经写过循环、工具、检查点、状态图、评测和编码助手，现在的问题变成：外部团队提供一个工具服务时怎样接入；另一个 Agent 接受长期任务时怎样跟踪；换成真实框架后哪些责任被框架承担，哪些仍然由你承担；协议或依赖升级后怎样证明旧任务没有被悄悄改写。我们不以“安装成功”作为终点，而以一次完整调用的身份、权限、状态、故障与验证都能解释作为终点。
+## 第二封回信先到，应该交给哪个任务？
+
+同一个助手能同时提出两个动作，例如查书名、查库存。把“请另一端执行一个过程，并把结果带回来”叫远程过程调用，缩写 **RPC**。先用字典在本机模拟往返，观察为什么每次请求要有单独的编号。下面的字段只为演示对应关系，接真实服务时以各自的协议为准。
+
+```python
+waiting15 = {41: "查书名", 42: "查库存"}
+replies15 = [{"id": 42, "value": 3}, {"id": 41, "value": "入门读本"}]
+delivered15 = {}
+for reply15 in replies15:
+    key15 = reply15["id"]
+    if key15 not in waiting15:
+        raise ValueError("未知编号或重复回信")
+    purpose15 = waiting15.pop(key15)
+    delivered15[purpose15] = reply15["value"]
+print(delivered15)
+assert delivered15["查库存"] == 3 and not waiting15
+```
+
+`pop` 同时做两件事，按编号拿出原用途，并从等待表移除它。第一封回信交给编号 42，第二封交给 41。把第一封再复制到列表末尾，第三次查表时 42 已被移除，会报错。仅按先后分配就会把数字 3 当成书名。真实程序若允许两次查库存，返回结果也要按唯一编号保存，单用用途作字典键会互相覆盖。
+
+接下来会看到两种用途。**MCP**（Model Context Protocol，模型上下文协议）规定应用怎样发现和使用外部工具、资源等。**A2A**（Agent2Agent）让独立助手应用交换消息、跟踪任务和交付产物。委托对方写一份长期报告时，最初的回信可能仅表示已受理。后续查询可用新的请求编号，查询的仍是原来的同一个任务。再往里看，模型提议的动作也有自己的调用编号，宿主需要记录这些编号如何对应。
+
+接下来对照三种接口，查出谁保管编号、谁检查权限、故障后从哪里继续。换用现成框架时，沿着同一次调用检查这些责任各自落在哪段代码，再用旧用例验证升级有没有改变行为。
 
 先修要求是能读懂函数参数、字典、异常、上下文管理器、异步函数与 JSON。忘记 `async with` 时，把它理解为会等待的资源进入和退出：进入时打开连接或启动服务，退出时即使出错也要回收。不要把 `await` 理解成后台自动执行；它表示当前协程等待一个可等待对象，具体是否并行要看是否创建了其他任务。本章基础项目仍只需要标准库和 CPU；真实 SDK 实验使用单独虚拟环境，不调用任何付费模型，不使用 GPU。
 
@@ -28,7 +50,7 @@ A2A 面向独立 Agent 应用之间的任务协作。对方可以保持内部实
 
 规范版本、SDK 版本、运行服务版本、教程日期是四个不同量。规范描述双方应遵守的语义；SDK 是某次软件发布，可能同时支持多个规范版本，也可能尚未实现刚发布的规范；服务器可能长期固定旧 SDK；教程可能在几个月前验证过一个组合。安装名为 `mcp` 的包，只能证明你拿到了这个发行包，不能证明它恰好支持你正在阅读的规范。类似地，仓库默认分支上的示例不一定能在昨天安装的包里导入。
 
-最低可复现记录应包括 Python 版本、发行包版本、锁定依赖文件、运行入口、所选协议版本、成功与失败夹具，以及源代码位置。若读取的是 Git 检出，应记录实际提交；若只安装 wheel，就记录发行版本和实际导入文件，不凭空编造提交哈希。文档链接的 `latest` 只是访问入口，不是固定版本证据。保存一个请求响应夹具能够帮助你定位升级破坏了字段、错误分类还是生命周期。
+最低可复现记录应包括 Python 版本、发行包版本、锁定依赖文件、运行入口、所选协议版本、成功与失败的固定测试样本（夹具），以及源代码位置。若读取的是 Git 检出，应记录实际提交；若只安装 wheel，就记录发行版本和实际导入文件，不凭空编造提交哈希。文档链接的 `latest` 只是访问入口，不是固定版本证据。保存一个请求响应夹具能够帮助你定位升级破坏了字段、错误分类还是生命周期。
 
 下面的版本选择器是课程自定义入口策略，不是 MCP 的完整协商实现。它只允许明确配置的当前方法层和显式标注的历史入口，不做偷偷补字段。把“拒绝”写成可测试行为，远比依靠默认分支碰运气稳定。
 
@@ -104,7 +126,7 @@ assert answer["result"]["isError"] is False
 
 ## 第四课：身份映射是一张关系表，不能压缩成一个万能 id
 
-A02 区分过模型工具调用身份，现在再增加三层。JSON-RPC 请求身份用于关联一次请求与响应；传输尝试身份区分重试或连接尝试；业务操作身份用于识别同一个真实动作。一个模型调用可能因为网络读取失败而对应两次传输尝试，但仍然是同一个业务请求。反过来，模型在下一轮重新提出相同参数，也不一定表示同一个业务意图。相同参数可以是用户真的要买第二份东西，不能仅凭参数摘要永久去重。
+A02 区分过模型工具调用身份，现在再增加三层。JSON-RPC 用 JSON 表示远程调用。请求编号用于关联一次请求与响应；传输尝试身份区分重试或连接尝试；业务操作身份用于识别同一个真实动作。一个模型调用可能因为网络读取失败而对应两次传输尝试，但仍然是同一个业务请求。反过来，模型在下一轮重新提出相同参数，也不一定表示同一个业务意图。相同参数可以是用户真的要买第二份东西，不能仅凭参数摘要永久去重。
 
 不要把模型生成的 `call_id` 直接当作全局数据库主键。它的唯一性范围取决于协议和运行上下文，至少应与运行身份联合使用。也不要把 HTTP 请求身份当作业务幂等键，因为重试常生成新的传输身份。完整记录应该能够从最终证据反查模型动作、RPC 请求和业务结果，也能从一次失败网络尝试找到它所属的动作。关联不是为了日志漂亮，而是为了发生未知结果时知道该查询哪个真实对象。
 
@@ -202,7 +224,7 @@ else:
 
 ## 第六课：完整宿主桥接器，把传输错误和工具错误分开
 
-接下来实现一个能运行的小项目：宿主通过一条可替换的传输函数调用远程方法层，验证响应身份和形状，把结果包装成带来源的观察。这里的传输函数直接调用 `rpc.request`，所以没有网络；这让我们能稳定注入错身份、错误信封和超大结果。将来替换成 HTTP 客户端时，外层逻辑仍然可以测试，但超时、TLS、认证和连接关闭需要新增独立测试，不能用内存通过冒充网络通过。
+接下来实现一个能运行的小项目：宿主通过一条可替换的传输函数调用远程方法层，验证响应身份和形状，把结果包装成带来源的观察。这里的传输函数直接调用 `rpc.request`，所以没有网络；这让我们能稳定注入错身份、错误信封和超大结果。将来替换成 HTTP 客户端时，外层逻辑仍然可以测试，但超时、传输层安全协议（TLS，用于保护网络连接）、身份认证和连接关闭需要新增独立测试，不能用内存通过冒充网络通过。
 
 ```python
 import json
@@ -318,7 +340,7 @@ store.close()
 
 ## 第八课：真实 MCP SDK 实验，从进程内传输开始
 
-这里提供已实际运行的 SDK 程序，而不是让你自行补全接入。核查环境为 Python 3.12，发行包 `mcp==2.3.0`、`langgraph==1.2.19`、`openai-agents==0.24.0`。这些是本次安装并执行的版本记录，不代表未来自动安装所得版本。完整程序位于 `labs/agents/sdk_bridge.py`，依赖锁记录位于本卷 `sdk-requirements-lock.txt`。基础标准库课程不依赖这些包，建议新建环境，避免升级你已有项目的依赖。
+本节沿用[上轮已实测的独立环境](DEPTH_AUDIT.md)，使用 Python 3.12，发行包 `mcp==2.3.0`、`langgraph==1.2.19`、`openai-agents==0.24.0`。如果直接安装最新包，得到的接口可能不同。完整程序位于 `labs/agents/sdk_bridge.py`，依赖锁记录位于本卷 `sdk-requirements-lock.txt`。基础标准库课程不依赖这些包，建议新建环境，避免升级你已有项目的依赖。
 
 ```bash
 python -m venv .venv-agent-sdk
@@ -327,11 +349,22 @@ python -m venv .venv-agent-sdk
 .venv-agent-sdk/bin/python -m labs.agents.sdk_bridge mcp
 ```
 
-[官方 Python SDK](https://github.com/modelcontextprotocol/python-sdk)当前提供 `MCPServer` 和 `Client` 接口；[官方测试教程](https://py.sdk.modelcontextprotocol.io/get-started/testing/)展示了进程内客户端方式。我们使用这条方式验证协议与注册机制，不开启监听端口。下面的完整核心例子在普通环境会明确跳过缺失依赖，在上面的 SDK 环境实际执行。运行审计会分别记录两种情况，不能把跳过记成 SDK 通过。
+[官方 Python SDK](https://github.com/modelcontextprotocol/python-sdk)在本节锁定版本中使用 `MCPServer` 和 `Client` 接口；[官方测试教程](https://py.sdk.modelcontextprotocol.io/get-started/testing/)展示了进程内客户端方式。我们使用这条方式验证协议与注册机制，不开启监听端口。先确认你运行的是哪个 Python。Windows PowerShell 可用下面的命令，沿用上面建好的虚拟环境。安装依赖需要联网，只做主线时可跳过安装和专用命令。
+
+```powershell
+.\.venv-agent-sdk\Scripts\python.exe -m pip install -r books/01-agent-engineering/sdk-requirements-lock.txt
+.\.venv-agent-sdk\Scripts\python.exe -m labs.agents.sdk_bridge mcp
+```
+
+### 排查一次“明明安装了却导入不了”
+
+`importlib.util.find_spec("mcp")` 只能说明能找到名为 `mcp` 的模块。举个具体例子，环境中有 `mcp==1.29.0` 时它可以返回结果，下一行 `from mcp import Client` 却可能报 `ImportError`。用 `python -m pip show mcp` 查看当前解释器对应的发行包和版本。再对照本卷锁定清单。安装时用的包名和代码里的导入名还可能不同，例如安装 `openai-agents` 后使用 `import agents`。
+
+以下三节共用 [sdk_issue](../../labs/agents/sdk_bridge.py) 函数。它用 `importlib.metadata.version` 查直接依赖的发行版本，缺包或与教材版本不同时返回原因，匹配时返回 `None`。普通教材回放和单元测试遇到前两种情况会显示跳过，跳过并不代表已经验证集成。明确请求 `python -m labs.agents.sdk_bridge mcp` 时，版本不符会带原因退出。使用 `all` 会先核对三项再开始。版本匹配也不保证安装完整，随后发生的导入或断言失败仍然需要排查。实验只规定本书验证过的环境，其他版本是否兼容需要单独测试。
 
 ```python
 import asyncio
-import importlib.util
+from labs.agents.sdk_bridge import sdk_issue
 
 async def sdk_mcp_example():
     from mcp import Client
@@ -351,10 +384,11 @@ async def sdk_mcp_example():
         assert rejected.is_error is True
     return result.structured_content
 
-if importlib.util.find_spec("mcp"):
+mcp_issue = sdk_issue("mcp")
+if mcp_issue is None:
     assert asyncio.run(sdk_mcp_example()) == {"result": 42}
 else:
-    print("SKIP optional MCP SDK; standard-library project above remains runnable")
+    print("SKIP", mcp_issue)
 ```
 
 逐行解释这次发生了什么。`MCPServer` 创建能力容器，尚未表示对公网开放。装饰器在函数定义阶段把函数注册成工具，并利用类型信息形成参数定义。`StrictInt` 明确拒绝布尔值和字符串转换，使 A03 的精确整数契约在新框架中仍然保持。使用普通 `int` 注解时，必须检查底层验证库是否允许转换，不能仅看生成 schema 写着整数就认定所有运行时行为一致。
@@ -406,10 +440,11 @@ def sdk_graph_example():
     assert graph.get_state(config).next == ()
     return result
 
-if importlib.util.find_spec("langgraph"):
+langgraph_issue = sdk_issue("langgraph")
+if langgraph_issue is None:
     assert sdk_graph_example()["approved"] is True
 else:
-    print("SKIP optional LangGraph SDK")
+    print("SKIP", langgraph_issue)
 ```
 
 `TypedDict` 描述状态键与值的类型，主要供类型工具和框架理解数据结构；它本身不是对所有运行时值自动施加严格验证的魔法。我们仍然在审批返回后检查精确布尔值。`entries` 是为了观测节点重新进入而设计的外部列表，它不是检查点的一部分；在这个单进程实验中，两次追加构成直接证据。生产节点不应依赖这种未持久化列表决定业务结果。
@@ -427,7 +462,7 @@ else:
 
 ### 源码不是黑箱：中断索引与恢复值的对应
 
-在本次已安装的 `langgraph.types.interrupt` 实现中，下面三个语句展示了关键的索引关系；这是短源码摘录，完整文件可用随后给出的检查程序在自己的环境查看。
+在上轮锁定环境的 `langgraph.types.interrupt` 实现中，下面三个语句展示了关键的索引关系；这是短源码摘录，完整文件可用随后给出的检查程序在自己的环境查看。
 
 ```text
 idx = scratchpad.interrupt_counter()
@@ -439,19 +474,20 @@ if scratchpad.resume:
 
 一个源码修改任务可以从业务包装层开始：把中断前的计数动作改成无副作用摘要计算，把有副作用操作放到审批之后并绑定动作摘要。完整参考实现是 A11 的审批摘要与幂等工单项目，将其 `commit` 逻辑作为独立节点。若你要修改框架本身，先固定本次发行源代码，再新增“两个中断保持顺序”和“恢复值类型不合法”的回归，之后才改变中断调度。不要直接修改环境中的依赖文件当作长期方案；那样无法通过版本控制复现。
 
-## 第十课：真实 Agents SDK，脚本模型也能检验完整 runner 循环
+## 第十课　用脚本模型检查 Agents SDK 的运行循环
 
-真实框架实验不必立即购买模型调用。Agents SDK 提供模型抽象，课程用确定性实现返回一条工具动作，再返回最终文本，让真实 `Runner` 完成工具执行和消息续接。这样测量的是 SDK 的编排行为，不是模型智能。完整实现位于 `sdk_bridge.py` 的 `agents_case`，下面直接执行已提供实现；随后逐层拆解其源码，避免只留一个函数入口。
+`Runner` 是框架中安排模型调用、执行工具、把工具结果送回下一轮的运行器，对应前面自己写的循环。这个框架实验可以离线完成。Agents SDK 提供模型抽象，课程用确定性实现返回一条工具动作，再返回最终文本，让真实 `Runner` 完成工具执行和消息续接。这样测量的是 SDK 的编排行为，不是模型智能。完整实现位于 `sdk_bridge.py` 的 `agents_case`，下面直接执行已提供实现；随后逐层拆解其源码，避免只留一个函数入口。
 
 ```python
-if importlib.util.find_spec("agents"):
+agents_issue = sdk_issue("agents")
+if agents_issue is None:
     from labs.agents.sdk_bridge import agents_case
     sdk_run = asyncio.run(agents_case())
     assert sdk_run["model_calls"] == 2
     assert sdk_run["tool_calls"] == 1
     assert sdk_run["final"] == "42"
 else:
-    print("SKIP optional Agents SDK")
+    print("SKIP", agents_issue)
 ```
 
 这个项目创建 `exact_add`，通过 `function_tool` 注册为真实 SDK 工具，参数使用严格整数。脚本模型继承 `Model`，实现非流式 `get_response`，同时明确将流式接口标为不支持。第一轮返回真实 SDK 使用的函数调用对象，其内容包括类型、函数名、JSON 参数、调用身份与项目身份。第二轮先检查输入中确实包含对应 `function_call_output`，再返回文本消息对象。这里检查续接而不是无条件给答案，能够抓住“工具虽然执行了，但结果没有回到下一轮模型”的集成缺陷。
@@ -462,12 +498,12 @@ else:
 
 ### 源码阅读：工具装饰器没有消灭错误语义
 
-本次安装版本的工具调用入口并非普通裸函数，而是一个可调用包装对象。使用 `inspect.getsource` 时应检查对象类型，直接把包装实例当作函数会得到类型错误。包装对象把参数准备、实际执行和失败处理分层组织；其异步调用路径捕获普通异常，交给工具失败处理策略，策略没有产出替代结果时继续抛出。这个细节意味着“工具异常是否成为模型可见文字”是可配置行为，不能以自己对默认行为的印象代替测试。
+上轮锁定版本的工具调用入口并非普通裸函数，而是一个可调用包装对象。使用 `inspect.getsource` 时应检查对象类型，直接把包装实例当作函数会得到类型错误。包装对象把参数准备、实际执行和失败处理分层组织；其异步调用路径捕获普通异常，交给工具失败处理策略，策略没有产出替代结果时继续抛出。这个细节意味着“工具异常是否成为模型可见文字”是可配置行为，不能以自己对默认行为的印象代替测试。
 
 我们不把整份第三方源码复制进教材。下面的检查器会在你安装的实际版本上输出文件位置、接口签名和短源码范围，配合前面的机制说明定位真实执行路径。它只读取已安装代码，不访问模型服务。读到异常处理后，应回答：哪个错误是参数转换之前发生，哪个错误在函数已经开始后发生，失败格式化是否丢失业务未知状态，runner 是否可能再次调用同一个操作。A06 的副作用分析仍然有效，不会因为框架有错误处理器就自动得到幂等保障。
 
 ```python
-if importlib.util.find_spec("agents"):
+if agents_issue is None:
     import inspect
     from agents import function_tool
     @function_tool
@@ -797,7 +833,7 @@ async def agents_case():
             'tool_calls': len(calls), 'final': result.final_output}
 
 
-if importlib.util.find_spec("agents"):
+if agents_issue is None:
     assert asyncio.run(agents_case())["final"] == "42"
 ```
 

@@ -1,5 +1,13 @@
 # 版本记录
 
+## 1.2.0 — 2026-12-26
+
+重读六卷 98 个主章和两个跨卷项目，补写操作起点、第一次遇见的术语、手算、失败输入和可独立运行的例子。为六卷各加一份逐章难点索引，增加[回读短题](docs/READING_GUIDE.md)、[查词表](docs/TERMS.md) 和离线命令 `python tools/course.py term KV`。
+
+新增 [M18 循环深度与 GLM-5.4](books/03-model-architectures/18-loop-transformer.md)、[M19 MiniMax M4 与 MSA2](books/03-model-architectures/19-minimax-msa2.md)、[M20 模型结构辨析与训练对齐](books/03-model-architectures/20-architecture-axes.md)。三份 CPU 实验、三道自动评分题、42 个正文 Python 示例和配套测试与教材一起提交。原有课程编号与进度文件格式保持兼容。
+
+修复 Agent 工作簿中作用域和初始化缺失问题、真实软件包版本误判、图检索术语误译与框架卷的回读路径。见[审读记录](docs/EDITORIAL_REVIEW.md)、[逐章深写对照](docs/DEPTH_REPORT.md)与[运行结果](docs/VALIDATION.md)。
+
 ## 1.1.1 — 2026-11-02
 
 修复正确性审计确认的八类问题。F02、A08、A14 及两个实验入口显式写入 LF，使 Windows 的字节数、文本断言和源码摘要与 Linux 一致；A15 宿主目录将双下划线保留为分隔串，拒绝造成身份碰撞的名称。S07 停止过滤器等待可能更早出现的重叠 stop，并在正常结束时检查保留尾部；serving SSE 解码器仅移除冒号后一个普通空格，保留正文缩进。

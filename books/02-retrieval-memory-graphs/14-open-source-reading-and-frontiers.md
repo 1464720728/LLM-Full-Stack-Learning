@@ -1,6 +1,30 @@
 # R14 从自写系统走向真实开源项目与前沿工作
 
-先修：能够运行并解释 R13 两个项目。此章提供的是带任务、定位方法和验收物的源码研读路线，不是收藏链接清单。链接核查日为 2026-11-01；指向 main 或在线文档的内容可能继续变化，课程不把它们冒充固定版本。
+## 打开一个陌生仓库，先读哪一行？
+
+先用课程实现练一次，再换成外部开源项目。选一个能用输入输出判断的问题。例如“相同关键词的受限文档，能被普通读者查到吗？”**入口** 是你调用的第一个函数，**调用链** 是从它出发实际进入的各层函数。`inspect` 是 Python 自带的查看对象信息的工具。下面找出本机实际导入的 `hybrid` 函数，然后让它处理两篇几乎相同的文章。
+
+```python
+import inspect
+from labs.knowledge.retrieval import hybrid
+from labs.knowledge.store import CorpusStore, Context
+
+lines14, first14 = inspect.getsourcelines(hybrid)
+print(inspect.getsourcefile(hybrid), first14)
+print("".join(lines14))
+with CorpusStore() as store14:
+    store14.ingest("t", "public", "Help", "cache", allowed=("*",))
+    store14.ingest("t", "limited", "Help", "cache", allowed=("user:mei",))
+    for actor14 in ["lin", "mei"]:
+        hits14 = hybrid(store14, Context("t", actor14), "cache")
+        print(actor14, sorted(hit.chunk.doc_id for hit in hits14))
+```
+
+`getsourcelines` 返回两项，源码行列表和起始行号，`join` 把各行接回去。文件路径随你的安装位置变化。最后应看到林只得到 `public`，梅得到 `limited` 和 `public`。若两人都得不到受限文章，可能是它根本没被写入，缺少梅这个对照就发现不了。把第二篇的权限换成 `("user:lin",)`，应当交换两人的结果。
+
+单看输出能证明先过滤再计算分数吗？不能，先打分再删行也可能有相同输出。读打印出的第一处数据读取 `store.visible(ctx)`，跟到 `store.py` 的 `visible`，再返回检查两个检索器收到的是否都是这同一批可见片段。这才是定位执行顺序的证据。换项目时同样记录安装版本或提交编号（定位一份代码快照的 Git 标识）、入口、可以重复用的测试数据、预测、观察和未能证明的部分。
+
+能解释 R13 两个项目后，再把相同方法搬到后面的外部库。外部链接沿用 2026-11-01 的资料核查记录，指向主分支或在线文档的内容可能变化。复现实验时以自己实际运行的代码版本为准。
 
 ## 小课一：读源码前先建立问题
 
@@ -8,7 +32,7 @@
 
 每次阅读形成四份记录：调用链；关键数据结构；不变量与异常；本地复现用例。只画架构图不够，必须找一条具体输入走过真实函数。看不懂的语言机制先回基础卷补齐，例如生成器、装饰器、协议、泛型、上下文管理器，不要把它们统称为“框架魔法”。
 
-固定版本的方法是记录仓库 URL 与实际 checkout 的 commit SHA。`git rev-parse HEAD` 给出你正在阅读的版本。课程未实测的版本不写成已验证；在线文档里的 latest 也不是可复现实验标识。后面 API 或路径变化时，先在固定提交用 `rg` 搜索符号，而不是盲目把旧教程命令套到新版本。
+固定版本的方法是记录仓库网址和本地检出的提交编号（commit SHA）。`HEAD` 指向你当前所在的提交，`git rev-parse HEAD` 会打印它的编号。再运行 `git status --short` 检查是否有未提交改动。若自己改动过，还要保留这些差异，单靠提交编号无法复现。课程未实测的版本不写成已验证；在线文档里的 latest 也不是可复现实验标识。后面 API 或路径变化时，先在固定提交用 `rg` 搜索符号，而不是盲目把旧教程命令套到新版本。
 
 
 ### 第一轮阅读的逐步操作
@@ -69,7 +93,7 @@ Document 通常表示输入资料，Node 表示变换或切块后的检索单位
 
 ## 小课四：路线三：LangGraph，理解持久工作流与长期记忆
 
-从 [Persistence](https://docs.langchain.com/oss/python/langgraph/persistence) 和 [Memory](https://docs.langchain.com/oss/python/concepts/memory) 开始。官方文档区分按 thread 保存图状态的 checkpointer 与跨 thread 的 store。这个区分正好对应本卷的“任务恢复状态”和“可复用知识”。
+从 [Persistence](https://docs.langchain.com/oss/python/langgraph/persistence) 和 [Memory](https://docs.langchain.com/oss/python/concepts/memory) 开始。官方文档区分按会话线程（thread）保存执行进度的检查点保存器（checkpointer），以及可供多个线程按权限读取的存储（store）。这个区分正好对应本卷的“任务恢复状态”和“可复用知识”。
 
 第一项任务：构造只有 search→validate→answer 的最小图。先使用内存 checkpointer，在同一进程暂停与恢复；再关闭进程，观察它不能提供真正磁盘持久性。换成当前版本支持的持久后端，再进行相同实验。记录模型调用和副作用是否重复。
 
@@ -230,7 +254,7 @@ python -m pip freeze
 
 **练习一，记录版本。** 在实际 checkout 执行 git rev-parse HEAD，把输出原样保存，再记录包版本与导入路径。没有运行就写未固定，不编造 SHA。分支名与日期不能代替提交身份。
 
-**练习二，找到 BM25 真正执行层。** 本次重新读取 Haystack 在线源码得到的具体链是：`haystack/components/retrievers/in_memory/bm25_retriever.py` 中 `InMemoryBM25Retriever.run` 先调用 `apply_filter_policy`、解析 `top_k` 与 `scale_score`，再委托 `self.document_store.bm25_retrieval`。接着进入 [`haystack/document_stores/in_memory/document_store.py`](https://github.com/deepset-ai/haystack/blob/main/haystack/document_stores/in_memory/document_store.py) 的 `InMemoryDocumentStore.bm25_retrieval`：组合内容与调用方过滤，调用 `filter_documents`，把候选交给 `bm25_algorithm_inst`，再排序、截断并生成带分数的 Document。`_dispatch_bm25` 将配置映射到 `_score_bm25okapi`、`_score_bm25l` 或 `_score_bm25plus`；`_tokenize_bm25` 负责小写和 NFC 规范化后的词元处理。写入路径 `write_documents` 更新 `_bm25_attr`、`_freq_vocab_for_idf` 与 `_avg_doc_len`。因此公式不在 Retriever 包装层，统计也不由每次查询重新从候选全文建立。上述是 2026-11-01 在线源码阅读证据，未安装运行；你的 checkout 仍须记录 SHA 后逐符号复核。
+**练习二，找到 BM25 真正执行层。** 本次重新读取 Haystack 在线源码得到的具体链是：`haystack/components/retrievers/in_memory/bm25_retriever.py` 中 `InMemoryBM25Retriever.run` 先调用 `apply_filter_policy`、解析 `top_k` 与 `scale_score`，再委托 `self.document_store.bm25_retrieval`。接着进入 [`haystack/document_stores/in_memory/document_store.py`](https://github.com/deepset-ai/haystack/blob/main/haystack/document_stores/in_memory/document_store.py) 的 `InMemoryDocumentStore.bm25_retrieval`：组合内容与调用方过滤，调用 `filter_documents`，把候选交给 `bm25_algorithm_inst`，再排序、截断并生成带分数的 Document。`_dispatch_bm25` 将配置映射到 `_score_bm25okapi`、`_score_bm25l` 或 `_score_bm25plus`；`_tokenize_bm25` 负责小写和 Unicode 的 NFC 规范化后的词元处理。NFC 用于把可等价表示的字符尽量归并到统一的组合形式，例如单个带重音符号的字母与字母加组合重音符。写入路径 `write_documents` 更新 `_bm25_attr`、`_freq_vocab_for_idf` 与 `_avg_doc_len`。因此公式不在 Retriever 包装层，统计也不由每次查询重新从候选全文建立。上述是 2026-11-01 在线源码阅读证据，未安装运行；你的 checkout 仍须记录 SHA 后逐符号复核。
 
 **练习三，解释分数不一致。** 同一三文档语料在课程与框架分数不同，检查 tokenizer、BM25 变体、IDF、查询重复词、长度归一化与是否缩放。先解释差异，再比较排名与标签，不要求所有实现数字相同。
 
@@ -271,7 +295,7 @@ python -m pip freeze
 
 ### 完整的小改动练习：不可放宽的授权过滤
 
-为了把源码阅读变成可执行技能，先独立实现一个过滤组合器。可信条件来自运行器，不可信附加条件来自用户查询。两者应取交集，而不是用字典 update 让后者覆盖前者。下面用最小等值条件表达，避免依赖某个框架版本；接入真实框架时再转换为其过滤 AST。
+为了把源码阅读变成可执行技能，先独立实现一个过滤组合器。可信条件来自运行器，不可信附加条件来自用户查询。两者应取交集，而不是用字典 update 让后者覆盖前者。下面用最小等值条件表达，避免依赖某个框架版本；接入真实框架时再转换为该框架表示过滤条件的抽象语法树（AST），例如最外层是“并且”，下面两项分别是“租户等于 t”和“类别等于公告”。
 
 ```python
 from dataclasses import dataclass

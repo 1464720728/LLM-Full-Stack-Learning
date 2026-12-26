@@ -2,6 +2,16 @@
 
 原 PDF 的 38 章作为主题清单保留，新版把基础、实现、实验和源码任务重新分卷。下表是内容去向，不表示把原文简单复制进新目录。各卷中的具体章号与路径以 [课程索引](CATALOG.md) 为准。
 
+## 新结构按问题归类
+
+| 想核实的能力 | 教材与配套实现 | 可以直接观察的结果 |
+|---|---|---|
+| 共享层怎样执行，历史怎样接 | [M18](../books/03-model-architectures/18-loop-transformer.md) 与 [loop_depth.py](../labs/models/loop_depth.py) | GLM-5.4 主干排程，独立完整历史与混合窗口，交错请求的分数 |
+| 长文的粗选和细读怎样分开 | [M19](../books/03-model-architectures/19-minimax-msa2.md) 与 [msa2.py](../labs/models/msa2.py) | MiniMax M4 的键和值维度、强制块、局部窗口、层间预取、视觉内容位置 |
+| 新论文改变了什么计算 | [M20](../books/03-model-architectures/20-architecture-axes.md) 与 [architecture_axes.py](../labs/models/architecture_axes.py) | 深度路由的未来泄漏、条件表碰撞、逐级预测对齐、填空次序、打包时的损失 |
+
+## 原教材按章对照
+
 | 原教材章节 | 新工程主要承接位置 | 新增的实践深度 |
 |---|---|---|
 | 01 系统地图 | 学习路线、F／A／M／S／K 入口 | 跟踪输入、状态、协议和数值的跨层项目 |

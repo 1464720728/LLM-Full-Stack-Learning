@@ -2,6 +2,54 @@
 
 > 先修 F04、F07–F10。离线实验：`python -m labs.foundations.concurrency`。本章先用事件和状态表理解调度，不用毫秒级计时断言制造“快了几倍”的结论。asyncio 的版本细节以实际 Python 与官方文档为准，代码采用常见 Python 3.11 及以上接口，仓库实测环境另见验证记录。
 
+## 同一个函数，写下调用和真正开始执行隔了几行
+
+一条请求送出后，程序可能要等对方回应。若等待期间还想推进另一件事，就要能把“进行到哪一步”保存下来。Python 的 `async def` 用来定义这样的协程函数。先只安排一个任务，看清顺序后再增加第二个。这段程序用普通 Python 文件运行，交互笔记本里可能已经有自己的调度循环。
+
+```python
+import asyncio
+
+async def read_one():
+    print("进入函数")
+    return 7
+
+async def main():
+    pending = read_one()
+    print("拿到待执行的协程")
+    number = await pending
+    print("得到", number)
+
+asyncio.run(main())
+```
+
+`def` 所在的两处先建立定义。最后一行的 `main()` 创建协程对象，`asyncio.run` 负责启动调度循环、推进它直至结束并收尾。进入 `main` 后，`read_one()` 同样只创建一个对象，函数体还没有执行。所以第一行输出是“拿到待执行的协程”。到 `await pending` 才开始推进它，先打印“进入函数”，再把 7 交给 `number`，最后输出“得到 7”。这里被等待的协程能直接完成，`await` 并不保证切换到其他任务。
+
+**练习。** 怎样让一个已经开始的任务停在指定位置，等另一个任务放行？先预测下面三个数字的顺序，再运行。`Event` 是一个起初关闭的信号，`wait` 等信号打开，`set` 打开信号。
+
+```python
+import asyncio
+
+async def worker(ready, release):
+    print(1)
+    ready.set()
+    await release.wait()
+    print(3)
+    return "完成"
+
+async def main():
+    ready = asyncio.Event()
+    release = asyncio.Event()
+    task = asyncio.create_task(worker(ready, release))
+    await ready.wait()
+    print(2)
+    release.set()
+    print(await task)
+
+asyncio.run(main())
+```
+
+`create_task` 把这次工作交给调度循环，`task` 是可供你等结果的任务。主任务等到 `ready` 才打印 2，因此 1 一定在 2 前。工作任务等到 `release` 才打印 3，因此 2 一定在 3 前。最后才出现“完成”。如果把 `release.set()` 挪到 `print(await task)` 后面，双方都会等对方先做事，程序就卡住了。此时可在自己的练习窗口按 Ctrl+C 结束，回看每个信号究竟由哪行发出。
+
 ## 1. 先拆开运行、等待和完成
 
 一个任务不一定始终占用 CPU 计算。发出网络请求后，它可能等待数据；读取磁盘时可能等待设备；等待锁时可能等待别的任务。串行程序会先完成一个任务再开始下一个，即使第一个正在等待，其他任务也未必得到机会。并发让多个任务的生命周期重叠推进，使等待期间可以做别的有用工作。

@@ -1,5 +1,27 @@
 # K07 在线注意力：从完整分数矩阵推导分块前向、反向重算与掩码边界
 
+## 只保留三个数，能接着算下一页吗
+
+先看一个查询，两个历史位置分两页到来。每页只有一项，分数分别为 0 和 `log(2)`，值分别为 3 和 9。若一次拿到两页，分数取指数后得到 1 和 2，完整答案就是 `(1×3 + 2×9) / (1+2) = 7`。若每页单独求权重，两页都会得到 1。把两个局部答案平均得到 6，说明我们丢失了两页的相对分量。
+
+在线计算指每次只读一部分新数据，留下足够的信息继续。这里保存三个量。`m` 是目前最大的分数，`l` 是减去这个最大值后各项指数的和，`a` 是用同样的指数给值加权后得到的和。第一项处理完，它们分别为 0、1、3。
+
+```python
+# reading-lab: K07
+from math import exp, isclose, log
+intro_m, intro_l, intro_a = 0.0, 1.0, 3.0
+intro_score, intro_value = log(2), 9.0
+intro_next_m = max(intro_m, intro_score)
+intro_scale = exp(intro_m - intro_next_m)
+intro_weight = exp(intro_score - intro_next_m)
+intro_l = intro_l * intro_scale + intro_weight
+intro_a = intro_a * intro_scale + intro_weight * intro_value
+intro_m = intro_next_m
+assert isclose(intro_l, 1.5) and isclose(intro_a / intro_l, 7)
+```
+
+**排查一个常见错误。** 最大值从 0 变到 `log(2)`，旧分母从 1 缩为 0.5，旧分子也应从 3 缩为 1.5。若只缩分母，会算出 `(3 + 9) / 1.5 = 8`。试把两页顺序换一下。先遇到较大分数时，第二次更新的旧比例就是 1，错误实现也会通过。因此测试必须包含“最大值在后面才出现”的情况。
+
 本章回答一个非常具体的问题：注意力需要对所有key计算概率，为什么还能不保存完整概率矩阵，逐块读取key与value得到同样的数学结果？答案不是“用了某种更快的softmax”这么简单，而是一组可以合并、重新缩放并保持不变量的状态。理解这组状态后，你才能读懂FlashAttention类实现的主循环，也能判断自己的mask、反向或分块修改是否正确。
 
 先修K05的稳定softmax与K06的矩阵乘法。主要参考实验只依赖NumPy，可在CPU执行；本章给出的教学实现不声称达到真实FlashAttention的性能，也不覆盖所有框架接口。GPU实现的正确性、编译与性能需要在对应环境中分别验证。
@@ -424,7 +446,12 @@ query_position和key_position只有causal为真时才会读取，但wrapper仍�
 
 ### 1. 从O=PV得到dV与dP
 
-设上游梯度G与输出O同shape，为Nq乘Dv。对value，dV=P的转置乘G，shape为Nk乘Dv。对概率，dP=G乘V的转置，shape为Nq乘Nk。它们都是矩阵乘法，但归约轴分别是query和value特征。
+前向是 `O = P V`。令查询位置数为 `Nq`，历史位置数为 `Nk`，每个值向量宽度为 `Dv`。从后面运算传回的梯度 G 与输出 O 的形状相同，都是 `[Nq, Dv]`。把两条反向路径分开算。
+
+- 每个历史值 V 被许多查询用过。求 `dV = Pᵀ G` 时，`[Nk, Nq]` 乘 `[Nq, Dv]`，沿查询位置求和，得到 `[Nk, Dv]`。
+- 每个概率 P 同时影响一整行输出分量。求 `dP = G Vᵀ` 时，`[Nq, Dv]` 乘 `[Dv, Nk]`，沿值向量的分量求和，得到 `[Nq, Nk]`。
+
+用 `Nq = 2、Nk = 3、Dv = 5` 检查，两个结果分别是 `3 × 5` 和 `2 × 3`。把三个长度特意设成不同值，更容易检查转置方向。
 
 看单个位置，O[i,r]=ΣⱼP[i,j]V[j,r]。因此V[j,r]的梯度是所有query的G[i,r]P[i,j]之和；P[i,j]的梯度是所有value特征r的G[i,r]V[j,r]之和。这个逐项推导能帮助你在分块反向中判断哪些输出需要跨query累加。
 

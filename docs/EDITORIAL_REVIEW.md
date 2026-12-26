@@ -2,6 +2,33 @@
 
 本记录区分正文审读、示例运行、软件回归与硬件实测。它不把篇幅或自动测试数量解释为“读者一定掌握”，也不声称人工逐字证明了每一句内容。逐章篇幅对照见 [深写报告](DEPTH_REPORT.md)，各卷作者的执行记录见各卷 `DEPTH_AUDIT.md`。
 
+## 1.2.0　从没有先修知识的读者出发重新检查
+
+检查日期为 2026-12-26，比较起点为 `248f26e`。先在每卷找需要读者自己补的步骤，再把题目、术语解释、反例或独立程序直接放回相关章节。六份入口按实际问题列出回读位置，汇总见[六道自查题](READING_GUIDE.md)。按[原口径](DEPTH_REPORT.md)，原有 98 个主章与两个教程正文均有净增加，总计 55,123 个汉字。新三章另计 31,533 个汉字。计数去除围栏代码，保留表格、习题和答案，未把额外工作簿或词表混入这个数字。
+
+| 逐卷证据 | 看到的学习障碍 | 修改和检查 |
+|---|---|---|
+| [F 基础](../books/00-foundations/READING_REVIEW.md) | 读者需要先知道在哪里保存代码、哪里输入命令、输出里哪些是参数 | 把终端、字节、引号、进程、函数、测试和数组拆成短题，独立执行 27 个小程序 |
+| [A 智能体](../books/01-agent-engineering/READING_REVIEW.md) | 模型建议和真实执行容易混淆。两个工作簿有函数外的返回语句或缺少初始化。只检查能否发现包会误认旧版本 | 补齐工作簿与宿主操作，A15 按发行包版本核对，增加版本不符与依赖缺失回归。兼容环境下的实际错误不作为跳过处理 |
+| [R 知识系统](../books/02-retrieval-memory-graphs/READING_REVIEW.md) | 向量形状、分母及图摘要流程容易误解，map 被误译为地图 | 从短文、候选、逐组整理与合并入手。A、R 合计 452 个代码块按相应上下文回放，外部依赖分支另计 |
+| [M 模型](../books/03-model-architectures/READING_REVIEW.md) | 词元、投影、分头、训练标签和存储单位常同时出现 | 旧主章及配套材料按章回放 349 段，两个 PyTorch 训练分支未运行。新三章 42 段另由正文回归逐段独立执行 |
+| [S 框架](../books/04-inference-systems/READING_REVIEW.md) | 请求、执行轮次、逻辑位置混用，S16 的 S06 回指有误 | 补小规模排队与缓存追踪，修正模型执行器、测量和状态工作簿中的术语与入口 |
+| [K 算子](../books/05-kernels-hardware/READING_REVIEW.md) | 未算过元素数与字节地址就要求理解步长、归约和设备分工 | 先在纸上标地址、线程和局部和。S、K 合计执行新增的 29 段 Python，另核对 K02 的 C++ 正反例 |
+| [P1](../projects/P1_EVIDENCE_AGENT.md) 与 [P2](../projects/P2_MODEL_RUNTIME.md) | 直接跳到跨模块调用，难判断状态属于哪条请求 | 在原章补了 4 个独立例子，35 段代码按章回放。P1 的真实服务入口只定义，P2 用两个请求检查循环模型历史是否隔离 |
+
+**新结构的复查办法。** M18 先比较普通展开与逐步输出，再核算两路历史。M19 固定选中集合对照全表遮罩，改变未来行检查因果性，再独立核算选块与全文的差异。M20 区分路由、查表、额外标签和掩码恢复，检查跨文档处的样本与损失。定义、公开的配置字段、课堂假设和来源见[模型资料表](../books/03-model-architectures/SOURCES.md)。
+
+```bash
+python -m unittest tests.test_course_terms tests.test_models_architecture_axes tests.test_models_chapter_examples
+python -m practice.grade --module practice.solutions
+python tools/course.py check
+python tools/check_docs.py
+python tools/check_depth.py --check
+python tools/verify_release.py
+```
+
+上述正文回放数包括定义类或函数的代码块，不能与注册实验数相加。A15 的本机 MCP 是 1.29.0，课程指定 2.3.0，当前测试记录为版本不匹配。其他跳过项目见[最新本地报告](VALIDATION.md)。下文保留历次审读记录。
+
 ## 采用的审读问题
 
 一个初学者第一次遇到术语时，能否找到它的含义、使用目的和先修知识？数学推导有没有跳过关键中间值、单位或 shape？代码摘录是否与真实接口相符，连续代码块需要的前置变量是否交代？实现题是否提供可以核对的答案与边界，诊断题是否有能复现的问题？教学简化、CPU 验证和真实设备实验是否分开说明？

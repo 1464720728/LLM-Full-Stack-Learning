@@ -1,25 +1,25 @@
 # 课程验证报告
 
-验证时间（UTC）：2026-11-02T11:58:22.843393+00:00。课程版本见 VERSION。
+验证时间（UTC）：2026-12-26T13:25:14.725984+00:00。课程版本见 VERSION。
 
 ## 实际执行环境
 
-Python 3.12.14，NumPy 2.3.5，Linux x86_64。本次验证进程隐藏 CUDA 设备，只执行 CPU 路径。
+Python 3.12.16，NumPy 2.3.5，Linux x86_64。本次验证进程隐藏 CUDA 设备，只执行 CPU 路径。
 
-可选依赖安装状态：torch=未安装，triton=未安装，faiss=未安装，mcp=未安装，langgraph=未安装，agents=未安装。
+可选模块可发现性（版本匹配见测试明细）：torch=未安装，triton=未安装，faiss=未安装，mcp=已安装，langgraph=未安装，agents=未安装。
 
 ## 实际结果
 
-- 自动测试：429 项，失败 0，错误 0，跳过 4。
-- 注册实验去重命令：CPU／离线通过 203 条，失败 0 条，依赖 GPU／联网或缺少可选依赖而未执行 6 条。
+- 自动测试：454 项，失败 0，错误 0，跳过 4。
+- 注册实验去重命令：CPU／离线通过 206 条，失败 0 条，依赖 GPU／联网或缺少可选依赖而未执行 6 条。
 - 新增跨卷项目命令：通过 3 条，失败 0 条。
 - 课程路径／先修与本地 Markdown 链接／Python 语法问题：0 项。
-- 教材规模：6 卷，113 个有稳定 ID 的单元，209 个注册实验入口。
-- 主章与综合教程深写篇幅检查：100 篇中 0 篇低于约定下限；此检查不证明教学正确性。
+- 教材规模：6 卷，116 个有稳定 ID 的单元，212 个注册实验入口。
+- 主章与综合教程深写篇幅检查：103 篇中 0 篇低于约定下限；此检查不证明教学正确性。
 
-测试跳过明细：`test_real_mcp_strict_arguments_and_structured_result (tests.test_agents_sdk.OptionalAsyncSDKTests.test_real_mcp_strict_arguments_and_structured_result)`：optional mcp absent；`test_real_runner_calls_tool_and_continues (tests.test_agents_sdk.OptionalAsyncSDKTests.test_real_runner_calls_tool_and_continues)`：optional agents SDK absent；`test_graph_interrupt_reenters_before_resuming (tests.test_agents_sdk.OptionalSDKTests.test_graph_interrupt_reenters_before_resuming)`：optional langgraph absent；`test_faiss_optional_run (tests.test_knowledge_embedding_api.EmbeddingAdapterTests.test_faiss_optional_run)`：Optional NumPy/FAISS dependency missing; no install or download attempted.。
+测试跳过明细：`test_real_mcp_strict_arguments_and_structured_result (tests.test_agents_sdk.OptionalAsyncSDKTests.test_real_mcp_strict_arguments_and_structured_result)`：A15 needs mcp==2.3.0 (found 1.29.0)；`test_real_runner_calls_tool_and_continues (tests.test_agents_sdk.OptionalAsyncSDKTests.test_real_runner_calls_tool_and_continues)`：A15 needs openai-agents==0.24.0 (found not installed)；`test_graph_interrupt_reenters_before_resuming (tests.test_agents_sdk.OptionalSDKTests.test_graph_interrupt_reenters_before_resuming)`：A15 needs langgraph==1.2.19 (found not installed)；`test_faiss_optional_run (tests.test_knowledge_embedding_api.EmbeddingAdapterTests.test_faiss_optional_run)`：Optional NumPy/FAISS dependency missing; no install or download attempted.。
 
-正文与示例的审读见 [教学审读记录](EDITORIAL_REVIEW.md) 及各卷 DEPTH_AUDIT；逐章篇幅口径见 [深写对照](DEPTH_REPORT.md)。注册实验执行与正文代码块执行采用不同口径，不能互相替代。A15 的真实 SDK 另在隔离环境完成离线集成验证，见该卷 DEPTH_AUDIT；本报告只记当前基础环境的执行状态。
+正文与示例的审读见 [教学审读记录](EDITORIAL_REVIEW.md) 及各卷 DEPTH_AUDIT；逐章篇幅口径见 [深写对照](DEPTH_REPORT.md)。注册实验执行与正文代码块执行采用不同口径，不能互相替代。A15 只在依赖版本与课程指定版本相符时运行对应集成测试。早期隔离环境的执行记录见该卷 DEPTH_AUDIT，当前结果以本页为准。
 
 测试覆盖机制包括状态机与恢复、流式分片、权限与文档版本、引用失效、模型等价性、梯度与数值稳定、分页与 COW、取消与抢占、布局与在线归一化，以及跨卷集成。测试数量不等于覆盖了全部生产故障。
 
@@ -185,6 +185,9 @@ python tools/verify_release.py
 | M17-L1 | passed | `python -m labs.models.trace_decoder` |
 | M17-L2 | passed | `python -m labs.models.trace_decoder --active-ffn` |
 | M17-L3 | passed | `python -m labs.models.moe_decoder` |
+| M18-L1 | passed | `python -m labs.models.loop_depth` |
+| M19-L1 | passed | `python -m labs.models.msa2` |
+| M20-L1 | passed | `python -m labs.models.architecture_axes` |
 | S01-L1 | passed | `python -m labs.serving.experiments --lab lifecycle` |
 | S02-L1 | passed | `python -m labs.serving.experiments --lab token_budget` |
 | S02-L2 | passed | `python -m labs.serving.experiments --lab chunks` |

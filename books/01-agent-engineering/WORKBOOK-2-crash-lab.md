@@ -4,6 +4,24 @@
 
 全部实验在临时目录或内存 SQLite 中进行，不需要任何线上账号。请保留每次故障前后的 State、runs 表和 tool_ledger 表。不要真实关闭公司服务器或终止别人的进程来模拟崩溃；在代码中注入异常就足以验证这些逻辑。
 
+## 先看三次运行留下的不同线索
+
+检查点（checkpoint）是留给重启后读取的任务进度。调用账本（ledger）单独标记每一次工具调用有没有留下完整结果。先运行下面三条离线命令，再检查同一个“重新执行”决定为什么不能套在三个现场上。
+
+```bash
+python -m labs.agents.experiments 16-checkpoint
+python -m labs.agents.experiments 17-conflict
+python -m labs.agents.experiments 18-uncertain
+```
+
+| 读哪个值 | 这里实际发生了什么 | 下一步 |
+|---|---|---|
+| `saved_version = 3`，`tool_calls = 1` | 已经保存了加法请求，关库后再打开，从还没执行的工具继续 | 检查最终答案 5 |
+| `stale_save = rejected` | 另一份旧进度想覆盖较新的状态 | 重新读最新状态，判断旧意图是否仍有效 |
+| `status = uncertain` | 模拟的账本只有开始标记，缺少结果 | 先查业务状态，不能据此再创建一张工单 |
+
+第二列是实验作者知道的注入位置。故障恢复程序只能使用持久记录。尤其在第三行，真实效果可能发生，也可能没发生。后面的例子让你把这两种知识来源分开。
+
 ## 现场一：模型请求还没发出
 
 调用 h.new 后，state.status=ready、model_calls=0、inflight_model=false。此时关闭 Store 并重新打开，恢复得到相同状态。下一次 step 可以正常发出第一条请求，因为系统尚未预留或尝试该请求。
@@ -11,23 +29,57 @@
 运行 `16-checkpoint` 会演示另一位置的恢复；先自己把它改成 new 后就退出。对照数据库：runs 有一行，tool_ledger 没有行。用 SQL 查询：
 
 ```python
-print(store.db.execute("SELECT id,version FROM runs").fetchall())
-print(store.db.execute("SELECT run_id,call_id,status FROM tool_ledger").fetchall())
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from labs.agents.contracts import Turn
+from labs.agents.runtime import Harness, ScriptedModel
+from labs.agents.store import Store
+
+with TemporaryDirectory() as folder:
+    db_path = Path(folder) / "task.db"
+    with Store(db_path) as store:
+        h = Harness(ScriptedModel([Turn("收到")]), [], store)
+        h.new("demo", "确认收到")
+    with Store(db_path) as store:
+        print(store.db.execute("SELECT id,version FROM runs").fetchall())
+        print(store.db.execute("SELECT run_id,call_id,status FROM tool_ledger").fetchall())
+        h = Harness(ScriptedModel([Turn("收到")]), [], store)
+        restored = h.resume("demo")
+        assert restored.model_calls == 0 and not restored.inflight_model
+        h.step(restored)
+        assert restored.final == "收到"
 ```
 
-不要把“模型请求还没发出”仅凭没有 response 日志判断。你现在知道这一事实，是因为测试注入点在调用之前，且 state 明确没有 inflight 标记。在真实系统中，缺日志可能只是日志没落盘，不能作为效果不存在的普遍证据。
+第一行输出 `[('demo', 1)]`，第二行输出 `[]`。第一次退出内层 `with` 时连接已经关闭，第二次新建的执行器只通过文件找回任务。`fetchall()` 把本次查询的所有行放到列表里。若把两次 `Store(db_path)` 都换成 `Store()`，两次打开的就是两个独立内存库，第二次查不到 `demo`，恢复会报 `KeyError`。没有响应日志本身并不能证明模型请求还没发出。你现在知道这一事实，是因为测试注入点在调用之前，且 state 明确没有 inflight 标记。在真实系统中，缺日志可能只是日志没落盘，不能作为效果不存在的普遍证据。
 
 ## 现场二：请求已预留，响应未保存
 
 构造一个模型，在 complete 中直接抛 KeyboardInterrupt：
 
 ```python
+from labs.agents.runtime import Harness, ScriptedModel
+from labs.agents.store import Store
+
 class CrashingModel:
     def complete(self, messages, tools, index):
         raise KeyboardInterrupt("simulated process interruption")
+
+with Store() as store:
+    before = Harness(CrashingModel(), [], store)
+    original = before.new("interrupted", "确认收到")
+    try:
+        before.step(original)
+    except KeyboardInterrupt as interruption:
+        print(interruption)
+    after = Harness(ScriptedModel([]), [], store)
+    resumed = after.resume("interrupted")
+    assert resumed.model_calls == 1 and resumed.inflight_model
+    assert len(resumed.messages) == 1
+    after.step(resumed)
+    assert resumed.status == "uncertain"
 ```
 
-普通 Exception 捕获不会吞掉这个中断，因此调用前保存的状态留在数据库：model_calls=1、inflight_model=true、messages 仍只有用户任务。恢复后 step 会进入 uncertain，不会请求下一条脚本响应。
+实验里主动抛出 `KeyboardInterrupt` 来模拟中断，外层专门接住它以便检查。本例只重建执行器，数据库始终开着。`KeyboardInterrupt` 和 `Exception` 都继承自 `BaseException`，前者并不继承后者，所以运行器内部的 `except Exception` 不会处理这个中断，因此调用前保存的状态留在数据库：model_calls=1、inflight_model=true、messages 仍只有用户任务。恢复后 step 会进入 uncertain，不会请求下一条脚本响应。
 
 这里“服务端是否真的执行”在模拟中可以由你知道，但恢复算法不能依赖测试作者的脑内知识。它只看到持久状态。真实 HTTP 请求可能已发送并计费，也可能还没离开本机。因此最保守语义是未知。若提供方支持按请求身份检索结果，你可以查询并补录；否则可由操作者决定重新尝试并接受可能重复费用。不能悄悄把调用计数减回0。
 
@@ -35,7 +87,7 @@ class CrashingModel:
 
 ## 现场三：模型已经提出工具，但工具尚未开始
 
-第一次正常 step 返回后，messages 中有 assistant tool_calls，pending 中有 c1，ledger 仍为空。此时重启进程，恢复即可执行 c1。`16-checkpoint` 就覆盖这个位置。ScriptedModel 的调用索引已经是1，恢复先走 pending 分支，不会立刻调用模型 index=1；工具完成后才请求最终响应。
+第一次正常 step 返回后，messages 中有 assistant tool_calls，`pending` 中有待执行调用，`ledger` 仍为空。此时重开数据库，恢复后可以接着执行。`16-checkpoint` 中这次调用的编号是 `x`，请在 [experiments.py](../../labs/agents/experiments.py) 的 `checkpoint` 函数里核实。ScriptedModel 的调用索引已经是1，恢复先走 pending 分支，不会立刻调用模型 index=1；工具完成后才请求最终响应。
 
 手工检查这个条件顺序。如果你把模型分支放在 pending 分支前，重启后模型会在没有工具观察的情况下继续生成，可能直接宣称完成。完整消息历史和 pending 队列必须一起恢复，不能只保存其中一个。
 
@@ -50,11 +102,30 @@ class CrashingModel:
 创建一个工具先向列表 append，再抛 RuntimeError。这个列表只是模拟外部系统，能够让你明确观察效果发生。运行后状态应 uncertain，effects 中一项，ledger 仍为 running。
 
 ```python
+from labs.agents.contracts import Tool, ToolCall, Turn, object_schema
+from labs.agents.runtime import Harness, ScriptedModel
+from labs.agents.store import Store
+
 effects = []
 def effect_then_fail(arguments):
     effects.append({"ticket": "created"})
     raise RuntimeError("response lost after effect")
+
+tool = Tool("book", "模拟创建", object_schema({}), effect_then_fail, side_effect=True)
+turn = Turn(calls=[ToolCall("call5", "book", "{}")])
+with Store() as store:
+    runner = Harness(ScriptedModel([turn]), [tool], store)
+    stopped = runner.run(runner.new("case5", "创建"))
+    assert stopped.status == "uncertain"
+    assert len(effects) == 1 and stopped.tool_calls == 0
+    row = store.db.execute("SELECT status, output FROM tool_ledger").fetchone()
+    print(row)
+    assert row == ("running", None)
+    runner.step(runner.resume("case5"))
+    assert len(effects) == 1
 ```
+
+为什么运行器的 `tool_calls` 仍是 0？这里它在工具输出已保存、准备加入消息历史时才递增。`effects` 却已经有一项。这个计数器无法单独证明外部效果发生了几次。读出的 `('running', None)` 表示尚未有可信的结果，最后一步再调用 `step`，已停止的任务也不会继续执行。
 
 如果你的执行器捕获后简单返回 `ok=false` 并重试，effects 会变两项。这个反例证明“工具报错”并不等于“工具没做事”。正确恢复需要查询业务身份、判断是否已完成，或按用户允许策略处理。日志可以告诉你发生了异常，但只有目标系统状态或幂等协议才能解决效果不确定。
 
@@ -76,7 +147,7 @@ def effect_then_fail(arguments):
 
 不要为了“跑通多进程”去掉 expected_version 条件。冲突是保护在工作，不是数据库妨碍你。先查清两个 worker 为什么都拿到了同一任务，再决定单所有者、分区或幂等策略。
 
-## 现场八：图暂停后进程重启
+## 现场八　图暂停后，重新打开数据库
 
 参考 `advanced_solutions.GraphSnapshots` 保存 GraphState、schema_version 和乐观版本。暂停状态 waiting 中必须保留 proposed_action、review_digest、当前 node 和历史。重启后加载，用户批准匹配 digest，再从同一节点重新运行。
 
@@ -86,20 +157,29 @@ def effect_then_fail(arguments):
 from labs.agents.advanced_solutions import GraphSnapshots
 from labs.agents.workflows import Workflow, GraphState, approval_node, action_digest
 
-# 正式学习时把 :memory: 换成自己的临时目录中的 graph.db。
-store = GraphSnapshots()
-graph = Workflow({"review": approval_node}, {"review": "END"})
-action = {"name": "create_ticket", "title": "Example"}
-state = graph.run(GraphState("review", {"proposed_action": action}))
-version = store.save("g1", state, 0)
-restored, version = store.load("g1")
-graph.approve(restored, action_digest(action), True)
-graph.run(restored)
-store.save("g1", restored, version)
-store.close()
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+with TemporaryDirectory() as folder:
+    path = Path(folder) / "graph.db"
+    graph = Workflow({"review": approval_node}, {"review": "END"})
+    action = {"name": "create_ticket", "title": "Example"}
+    state = graph.run(GraphState("review", {"proposed_action": action}))
+    assert state.status == "waiting"
+    with closing(GraphSnapshots(path)) as store:
+        first_version = store.save("g1", state, 0)
+        assert first_version == 1
+    with closing(GraphSnapshots(path)) as store:
+        restored, version = store.load("g1")
+        graph.approve(restored, action_digest(action), True)
+        graph.run(restored)
+        assert restored.status == "finished"
+        next_version = store.save("g1", restored, version)
+        assert next_version == 2
 ```
 
-内存版本演示保存与加载接口，真正跨进程测试使用文件路径，已由 `test_persistent_graph_resume` 覆盖。若只在同一内存数据库中存取一次，就声称已验证断电恢复，是不准确的。课程测试验证的是进程对象重建后的逻辑恢复，不宣称模拟了硬件断电、磁盘损坏和所有文件系统持久性条件。
+这段和 `test_persistent_graph_resume` 都在同一个 Python 进程内关闭、重开文件数据库，验证了新连接能读取旧进度。`closing` 负责调用 `close`。这里最后一步只完成审批，没有实际创建工单。若把传给 `approve` 的摘要改成另一个标题算出的值，应拒绝继续。要单独验证进程重启，可以把两次连接中的代码拆成两次独立命令，使用同一专用练习文件路径，第二次重新建立图和导入依赖。两次命令结束前都应保留这个文件。
 
 ## 综合实验：Outbox 与幂等收件箱
 

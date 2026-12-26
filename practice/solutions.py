@@ -141,6 +141,50 @@ def linear_step(s, z, q, k, v):
     return (q @ new_s)/denominator, new_s, new_z
 
 
+def loop_visits(before, middle, after, cycles):
+    if any(type(n) is not int or n < 0 for n in (before, middle, after, cycles)):
+        raise ValueError("各段长度和趟数应为非负整数")
+    if not middle or not cycles:
+        raise ValueError("核心长度和趟数应大于零")
+    end = before + middle
+    layers = [*range(before)] + list(range(before, end)) * cycles + list(range(end, end + after))
+    first = {}
+    result = []
+    for visit, layer in enumerate(layers):
+        first.setdefault(layer, visit)
+        result.append((layer, first[layer]))
+    return result
+
+
+def select_visible(scores, position, width, budget):
+    if any(type(n) is not int or n < 0 for n in (position, width, budget)) or not width or not budget:
+        raise ValueError("位置应非负，块宽和预算应为正整数")
+    last = position // width
+    keep = {0, last}
+    if len(scores) <= last or len(keep) > budget:
+        raise ValueError("缺少可见块分数或预算不足")
+    candidates = sorted(range(1, last), key=lambda b: (-scores[b], b))
+    keep.update(candidates[:budget - len(keep)])
+    rows = []
+    for b in sorted(keep):
+        rows.extend(range(b * width, min((b + 1) * width, position + 1)))
+    return rows
+
+
+def prediction_pairs(owners, extra):
+    if type(extra) is not int or extra < 0:
+        raise ValueError("额外预测步数应为非负整数")
+    pairs = []
+    start = 0
+    for target, doc in enumerate(owners):
+        if doc is None or (target and doc != owners[target - 1]):
+            start = target
+        origin = target - extra - 1
+        if doc is not None and origin >= start:
+            pairs.append((origin, target))
+    return pairs
+
+
 def page_count(tokens, block_size):
     if type(tokens) is not int or type(block_size) is not int or tokens < 0 or block_size <= 0:
         raise ValueError("nonnegative token count and positive block size")

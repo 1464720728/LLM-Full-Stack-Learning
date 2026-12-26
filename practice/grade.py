@@ -109,6 +109,43 @@ def m3(m):
     np.testing.assert_allclose(out2,expected)
 
 
+def m4(m):
+    fn = m.loop_visits
+    require(fn(1, 2, 1, 2) == [(0, 0), (1, 1), (2, 2), (1, 1), (2, 2), (3, 5)],
+            "检查是否重复了整组层，收尾层首次出现的调用号应为 5")
+    require(fn(0, 1, 0, 3) == [(0, 0)] * 3, "允许开头和结尾为空")
+    require(fn(2, 2, 0, 1) == [(i, i) for i in range(4)], "一趟时每个调用都是第一次")
+    real = fn(26, 28, 24, 2)
+    require(len(real) == 106 and real[54] == (26, 26) and real[82] == (54, 82),
+            "请核对第二趟起点和收尾层")
+    for args in [(-1, 1, 1, 1), (1, 0, 1, 2), (1, 1, 1, 0), (1, 1, 0, True)]:
+        raises(lambda: fn(*args))
+
+
+def m5(m):
+    fn = m.select_visible
+    scores = [0, 3, 0, 1, 999]
+    require(fn(scores, 6, 2, 3) == [0, 1, 2, 3, 6], "当前块不能纳入未来位置，未来块不参加排名")
+    require(scores == [0, 3, 0, 1, 999], "不要改动原分数表")
+    require(fn([0], 0, 4, 1) == [0], "同一必选块只能算一次")
+    require(fn([0, 5, 5, 0], 7, 2, 3) == [0, 1, 2, 3, 6, 7], "同分时优先取较早块")
+    require(fn([0, 1, 8, 0], 10, 3, 3) == [0, 1, 2, 6, 7, 8, 9, 10], "先选高分块，再按位置返回")
+    require(fn([1, 2], 3, 3, 9) == list(range(4)), "预算宽裕时最多返回可见位置")
+    for args in [([1], 2, 2, 2), ([0, 1], 2, 2, 1), ([1], 0, 0, 1), ([1], -1, 2, 1)]:
+        raises(lambda: fn(*args))
+
+
+def m6(m):
+    fn = m.prediction_pairs
+    docs = [0, 0, 0, 1, 1, 1, 1, None, None]
+    require(fn(docs, 0) == [(0, 1), (1, 2), (3, 4), (4, 5), (5, 6)], "零是合法文档号，空位才用 None")
+    require(fn(docs, 1) == [(0, 2), (3, 5), (4, 6)], "目标下标要比普通任务再多走一步")
+    require(fn(docs, 2) == [(3, 6)], "请排除不足四个位置的文档")
+    require(fn([0, 1, 0, None, 0], 1) == [], "首尾同号仍需检查中间是否跨界")
+    require(fn([None, 3, 3], 0) == [(1, 2)] and fn([], 1) == [], "忽略填充和空输入")
+    raises(lambda: fn(docs, -1))
+
+
 def s1(m):
     require([m.page_count(x,4) for x in (0,1,4,5)]==[0,1,1,2],'ceiling pages, zero has no page')
     raises(lambda:m.page_count(1,0));raises(lambda:m.page_count(-1,4))
@@ -156,6 +193,7 @@ def k3(m):
 
 CHECKS={'F-P1':f1,'F-P2':f2,'F-P3':f3,'A-P1':a1,'A-P2':a2,'A-P3':a3,
         'R-P1':r1,'R-P2':r2,'R-P3':r3,'M-P1':m1,'M-P2':m2,'M-P3':m3,
+        'M-P4':m4,'M-P5':m5,'M-P6':m6,
         'S-P1':s1,'S-P2':s2,'S-P3':s3,'K-P1':k1,'K-P2':k2,'K-P3':k3}
 
 

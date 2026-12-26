@@ -5,7 +5,31 @@ Install only in an isolated environment; see A15. Core labs do not import this.
 import argparse
 import asyncio
 import json
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
+
+
+# Keys are the CLI subcommands. Distribution names may differ from import names.
+SDK_LOCK = {
+    'langgraph': ('langgraph', '1.2.19'),
+    'mcp': ('mcp', '2.3.0'),
+    'agents': ('openai-agents', '0.24.0'),
+}
+
+
+def sdk_issue(part: str) -> str | None:
+    """Check the direct SDK pin without importing an optional module.
+
+    A matching version still has to pass the experiment. Do not hide import
+    errors or other failures in a matching environment.
+    """
+    distribution, expected = SDK_LOCK[part]
+    try:
+        installed = version(distribution)
+    except PackageNotFoundError:
+        installed = 'not installed'
+    if installed != expected:
+        return f'A15 needs {distribution}=={expected} (found {installed})'
+    return None
 
 
 def langgraph_case():
@@ -122,10 +146,16 @@ async def agents_case():
             'tool_calls': len(calls), 'final': result.final_output}
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('part', choices=['langgraph', 'mcp', 'agents', 'all'])
-    part = parser.parse_args().part
+    parser.add_argument('part', choices=[*SDK_LOCK, 'all'])
+    part = parser.parse_args(argv).part
+    selected = SDK_LOCK if part == 'all' else [part]
+    issues = [issue for name in selected if (issue := sdk_issue(name))]
+    if issues:
+        raise SystemExit('\n'.join(issues + [
+            'Use an isolated A15 environment with books/01-agent-engineering/sdk-requirements-lock.txt.'
+        ]))
     results = {}
     try:
         if part in ('langgraph', 'all'):

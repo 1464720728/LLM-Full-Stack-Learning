@@ -6,6 +6,30 @@
 
 全部基础步骤只需要Python和NumPy，CPU即可。完整追踪输出几十行，在普通PC上足够；H100不会帮助你更快理解一个被写反的transpose。本工作簿最后连接真实框架/算子时再选择GPU。
 
+## 先练习读一条追踪记录
+
+程序把中间结果抄下来供你查看，这份记录叫 trace。为了使同桌两个人能对出同样的值，还专门准备了一组固定的权重和输入，代码里叫 fixture。先挑四条记录，分别问清“选择的是哪个阶段、哪一个位置、哪一项特征”。
+
+```python
+import numpy as np
+from labs.models.trace_decoder import trace
+
+stages = trace()
+for name in ["01_embedding", "06_q_heads", "14_probability", "25_logits"]:
+    print(name, stages[name].shape)
+print(stages["01_embedding"][1, 0])
+print(stages["14_probability"][0, 0].tolist())
+active = trace(active_ffn=True)
+for name in stages:
+    if not np.allclose(stages[name], active[name]):
+        print("第一次不同", name)
+        break
+```
+
+`stages` 是字典。方括号里先给出字符串，取到一个阶段的数组。第二对方括号才是数组坐标。嵌入阶段为 `(2, 4)`，`[1, 0]` 对应第二个词元的第一个特征，得到 0。分头后查询变为 `(2, 2, 2)`，依次是头、位置、头内特征。概率表也是 `(2, 2, 2)`，但最后一根轴现在指被读取的位置。`[0, 0]` 选第一个头的第一个查询，剩下一整行概率 `[1.0, 0.0]`，它还看不到下一个位置。输出分数为 `(2, 5)`，每个位置五个候选。
+
+**练习。** 把前馈网络打开以后，首次不同会出现在注意力权重、第一个前馈投影，还是最后的分数？循环按记录顺序逐一比较，`break` 使它只报告第一处。答案是 `19_gate_projection`。此前的位置、注意力和第 18 步送入前馈的归一化结果都没动。若只比较最终分数，就看不出从哪一步开始调查。
+
 ## 工作站0：先建立一次可复现的学习实验
 
 在仓库根目录运行：
@@ -25,11 +49,17 @@ python -m unittest tests.test_models_workbook -v
 
 ## 工作站1：在脑中看见embedding查表
 
-fixture的词表大小5、隐藏宽度4、Q头数2、KV头数1、层数1、FFN中间宽度6。输入是ID `[0,1]`。embedding表前两行为：
+固定样例的词表大小为 5，隐藏宽度为 4，有两个查询头、一个键值头、一层解码器。前馈网络中间宽度为 6。输入编号是 `[0, 1]`。先手写嵌入表前两行 `[1., 0., 1., 0.]` 和 `[0., 1., 0., 1.]`，再到仓库根目录建一个 Python 文件核对。
 
 ```python
-E[0] = [1., 0., 1., 0.]
-E[1] = [0., 1., 0., 1.]
+from labs.models.trace_decoder import fixture
+
+m = fixture()
+E = m.embedding
+ids = [0, 1]
+print(E[0].tolist())
+print(E[1].tolist())
+print(E[ids].shape)
 ```
 
 `x=E[ids]`得到`(2,4)`。这里第一轴是两个token位置，不是两个独立batch样本；本实现为了可读性省略batch轴。若未来添加batch，应变成`(B,T,D)`并同步调整所有head、mask和cache函数，不能只给embedding外面套一层列表。
@@ -209,7 +239,7 @@ python -m unittest tests.test_models_workbook.WorkbookTests.test_moe_audit_conse
 
 第五步，只改一个可解释组件。例如增加一个统计hook，记录每层Q/K范数；或将一个norm换成自己的reference以做对照；或增加一条cache一致性测试。不要第一次就试图支持一个新万亿参数模型。能完成一个窄而正确的修改，是通往复杂开发的可验证进步。
 
-## 工作站12：最终独立验收
+## 工作站12：独立重写前向，下一站加入训练反向
 
 不看参考，从空文件实现以下内容：embedding、RMSNorm、两头attention、RoPE、causal mask、residual、SwiGLU、词表logits和KVstep。允许使用NumPy矩阵乘法，不允许调用本卷core函数。先使用本fixture对齐，再使用随机非对称参数。
 

@@ -1,10 +1,40 @@
 # M05 完整稠密解码器：从输入 token 到下一 token 的每一步
 
-这一章把你在前面学过的组件组成一个现代风格的 decoder-only 小模型。我们使用 pre-RMSNorm、GQA、RoPE 和 SwiGLU，保留完整多层前向与输出头。这里的“现代风格”是一组明确组件的组合，不代表所有当前模型都完全一样，更不代表这份随机初始化 NumPy 模型可以加载任意厂商权重。
+上一章有一份单独读入的原文和一份逐步生成的译文。本章把提示和回答依次排进同一条序列，保留按顺序预测下一词元的解码器，称为 decoder-only。输入经过好几层计算后，每个位置都得到一行候选分数。下面先查一行分数从哪里来，再逐个动手实现中途的组件。
 
 学习目标是读懂并独立重写 `TinyDecoder`。你需要知道每张矩阵的形状、每个中间表示的身份、每次归一化的轴、位置如何进入 Q/K，以及一个 token 的信息怎样经过多个残差子层。M06 再深入缓存与 KV 头共享，本章先确保完整前向本身没有黑箱。
 
 运行入口是 `python -m labs.models.run_lab decoder`、`python -m labs.models.run_lab rope`，以及 `python -m labs.models.trace_decoder`。CPU 足够完成所有本章数值与结构检查。随机权重只用于验证实现，不具备训练后的语言能力。
+
+## 只追踪最后一行，读完一次完整计算
+
+在这份教学模型里，三个输入位置各有四个特征，词表有八项。想要生成下一个词元，最后应当拿到几个分数？先猜是 3、4 还是 8，再走一遍代码。为使每个形状都能手算，我们把层数设成一层。
+
+```python
+import numpy as np
+from labs.models.core import DecoderConfig, TinyDecoder, rms_norm, swiglu
+
+cfg = DecoderConfig(vocab=8, dim=4, heads=2, kv_heads=1, layers=1, hidden=6)
+model = TinyDecoder(cfg)
+ids = [2, 5, 2]
+x = model.embedding[ids]
+block = model.blocks[0]
+change, cache = model._attn(rms_norm(x), block, np.arange(3))
+after_read = x + change
+after_write = after_read + swiglu(rms_norm(after_read), block["gate"], block["up"], block["down"])
+scores = rms_norm(after_write) @ model.output
+print(x.shape, after_read.shape, after_write.shape)
+print(scores.shape, scores[-1].shape)
+print(np.allclose(scores, model.forward(ids)))
+```
+
+先看 `cfg`。`vocab` 决定每行最后要有多少候选。`dim` 是每个位置平时维护的特征数。`heads=2` 让四个特征拆成两个各占两维的查询头。它们共用一组键和值，这里 `kv_heads=1`，这种共享是分组查询注意力（GQA）的单组特例。`hidden=6` 是稍后前馈网络内部临时扩展的宽度。
+
+`x` 查表得到三行四列。`blocks[0]` 取第一层的参数。`rms_norm` 用每行各数的平方平均值加一个很小的正数再开平方，以结果为除数，调整这一行的整体尺度。把该操作放在子层开始前，叫 pre-RMSNorm。`_attn` 负责读取其他可见位置，开头的下划线表示类内部使用的方法，这里特意打开来观察。`np.arange(3)` 给出位置 0、1、2，内部会根据位置旋转查询和键的成对坐标，用这种方式写入位置信息叫 RoPE。`cache` 留给下一章研究。
+
+`after_read` 把这次读到的变化量加到原来的表示上，这是第一处残差。`swiglu` 让每个位置单独算出两组各六个数，其中一组经过非线性函数后逐项调节另一组，再用 `down` 矩阵变回四个数。这个前馈网络（FFN）的输出才能加回 `after_read`。因此第一次打印三个 `(3, 4)`。最后的矩阵乘法用 `(4, 8)` 的输出矩阵把每行变成八个候选分数（logits），看到 `(3, 8) (8,)`。整段展开与模型的 `forward` 比较应得 `True`。
+
+**有意写错一次。** 只把 `swiglu` 里面的 `rms_norm(after_read)` 换成 `rms_norm(x)`。三处形状全都正确，最后比较却会变成 `False`。因为第二次计算跳过刚读到的信息。再改回正确写法，考虑怎样只取最后一行分数最高的候选。答案是 `int(np.argmax(scores[-1]))`，得到的是候选编号，`scores[-1].max()` 才是最高分本身。
 
 ## 第一课：“稠密”到底形容什么
 
@@ -58,6 +88,8 @@ assert block["down"].shape == (32,16)
 残差状态不是一个永远只累加“新知识”的语义账本。子层输出可以有正有负，后续处理也会重新组合特征。我们能够准确描述数组相加和依赖关系，却不能把每个坐标简单命名为某个事实。学习时先掌握可验证的数值行为，再研究更复杂的表示解释。
 
 ## 第四课：RMSNorm 从公式到数值实现
+
+把名字从右往左拆开看。先把数平方（square），再取平均（mean），最后开平方（root），首字母倒过来正好是 RMS。对于 `[3, 4]`，平方得到 9、16，平均为 12.5，开平方约为 3.5355。暂时忽略防止除零的小量，分别用 3、4 除以 3.5355，约得 0.8485、1.1314。它们的平方平均接近 1，但普通平均并不接近 0。对照 M04 的 LayerNorm，两者的区别从这两个数就可以看出来。
 
 RMSNorm 的核心是用每个位置特征向量的均方根缩放它。对向量 x，均方根为 $\sqrt{\frac1D\sum_i x_i^2+\epsilon}$，输出为 x 除以这个值；实际模型还可能有逐特征可学习 gain。它与 LayerNorm 的重要区别是没有先减去均值。
 

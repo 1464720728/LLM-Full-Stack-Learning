@@ -98,7 +98,7 @@ def verify():
     counts={kind:sum(x["status"]==kind for x in outcomes) for kind in ("passed","failed","not_executed")}
     lines=["# 课程验证报告","",f"验证时间（UTC）：{data['checked_at_utc']}。课程版本见 VERSION。",
            "","## 实际执行环境","",f"Python {platform.python_version()}，NumPy {np.__version__}，{platform.system()} {platform.machine()}。本次验证进程隐藏 CUDA 设备，只执行 CPU 路径。",
-           "", "可选依赖安装状态：" + "，".join(f"{name}={'已安装' if installed else '未安装'}" for name,installed in optional.items()) + "。",
+           "", "可选模块可发现性（版本匹配见测试明细）：" + "，".join(f"{name}={'已安装' if installed else '未安装'}" for name,installed in optional.items()) + "。",
            "","## 实际结果","",f"- 自动测试：{result.testsRun} 项，失败 {len(result.failures)}，错误 {len(result.errors)}，跳过 {len(result.skipped)}。",
            f"- 注册实验去重命令：CPU／离线通过 {counts['passed']} 条，失败 {counts['failed']} 条，依赖 GPU／联网或缺少可选依赖而未执行 {counts['not_executed']} 条。",
            f"- 新增跨卷项目命令：通过 {sum(x['status']=='passed' for x in project_outcomes)} 条，失败 {sum(x['status']=='failed' for x in project_outcomes)} 条。",
@@ -106,7 +106,7 @@ def verify():
            f"- 教材规模：{stats['tracks']} 卷，{stats['chapters']} 个有稳定 ID 的单元，{stats['registered_labs']} 个注册实验入口。",
            f"- 主章与综合教程深写篇幅检查：{len(depth['chapters'])} 篇中 {depth['below_minimum']} 篇低于约定下限；此检查不证明教学正确性。",
            "", "测试跳过明细：" + ("；".join(f"`{test}`：{reason}" for test,reason in result.skipped) if result.skipped else "无") + "。",
-           "", "正文与示例的审读见 [教学审读记录](EDITORIAL_REVIEW.md) 及各卷 DEPTH_AUDIT；逐章篇幅口径见 [深写对照](DEPTH_REPORT.md)。注册实验执行与正文代码块执行采用不同口径，不能互相替代。A15 的真实 SDK 另在隔离环境完成离线集成验证，见该卷 DEPTH_AUDIT；本报告只记当前基础环境的执行状态。",
+           "", "正文与示例的审读见 [教学审读记录](EDITORIAL_REVIEW.md) 及各卷 DEPTH_AUDIT；逐章篇幅口径见 [深写对照](DEPTH_REPORT.md)。注册实验执行与正文代码块执行采用不同口径，不能互相替代。A15 只在依赖版本与课程指定版本相符时运行对应集成测试。早期隔离环境的执行记录见该卷 DEPTH_AUDIT，当前结果以本页为准。",
            "","测试覆盖机制包括状态机与恢复、流式分片、权限与文档版本、引用失效、模型等价性、梯度与数值稳定、分页与 COW、取消与抢占、布局与在线归一化，以及跨卷集成。测试数量不等于覆盖了全部生产故障。",
            "","## 没有宣称执行的部分","","Win11 原生／WSL2、本地 RTX 5070 Ti、H100、CUDA／Triton、NCCL 多卡以及真实模型 API 均未在本次构建环境执行。对应教学实现与操作步骤已提供；Python 语法检查不替代 GPU 编译或运行。真实硬件的误差与性能需要在指定环境按章节验收。",
            "","GitHub Actions 配置存在不代表其远端运行成功；远端状态以仓库 Actions 页面为准。本报告是本地执行证据。",

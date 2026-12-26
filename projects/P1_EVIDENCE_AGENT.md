@@ -1,10 +1,67 @@
 # P1 从空白文件组装证据 Agent：数据、权限、检索、工具循环与恢复
 
-本项目把基础卷、Agent 卷与知识系统卷连接起来。你最终得到一个可以回答小型知识库问题的程序：它先查找当前用户可见的文档，把结果交给模型策略，形成带来源的回答，再检查这些来源在交付时是否仍有效。我们从最小数据记录开始，每次只增加一层责任，直到理解整个程序为什么这样组织。
+假设你有个学习笔记搜索框。你问“模型生成时要缓存什么”，它返回一句原文，并在句末标出来自哪篇笔记。现在你发现那篇笔记属于另一个读书小组，或者作者刚刚改过它。即使这句话看起来有道理，程序还能把它作为当前证据发给你吗？
 
-参考实现是 [evidence_agent.py](evidence_agent.py)，逐步观察与故障实验是 [evidence_workshop.py](evidence_workshop.py)，自动验收在 [test_projects_workshop.py](../tests/test_projects_workshop.py) 和 [test_projects.py](../tests/test_projects.py)。默认实验只使用本地合成文档与确定性模型替身，普通 CPU 即可。真实模型接入是最后一个明确选择的阶段，前面所有机制都能先独立学会。
+先约定四个词。**检索**是按问题从资料中找出候选内容。长文章往往分成较小的文字段落，程序可以单独查找和引用其中一段，这一段叫**片段**（chunk）。给出一句话时，同时标明它取自哪个片段，形成一条**引用**。能够决定何时请程序搜索、看到搜索结果后再决定如何回答的部分，构成了这里的**智能体**（Agent）循环。真正执行搜索、检查权限、记录运行过程的是你写的应用程序。
 
-先修不要求你背完两卷。至少应理解函数、列表和字典、JSON、异常、with 资源管理；知道一次工具请求与工具结果如何关联；能够解释文档、chunk、版本和身份。遇到这些基础仍不确定时，回到对应小课完成一个例子再继续。下面会重新解释它们在项目中的具体用途，不假定你能自动把分散概念接在一起。
+## 一次搜索，三种身份，为什么只看到一篇
+
+用本地例子先把整个程序走一遍。仓库里准备了三条练习资料和一个按固定规则回答的程序，便于反复对照。它不访问真实模型服务，也不用密钥。问题中的 KV cache 是一份保留过往位置计算结果的缓存。在这里它只是检索用的主题，想深入计算原理可以读 [M06](../books/03-model-architectures/06-kv-gqa.md)。
+
+在仓库根目录新建 `my_evidence_walk.py`，位置与 `projects` 目录同一层。把下面一整段保存进去，打开同一位置的终端运行 `python my_evidence_walk.py`。如果还分不清终端命令和程序内容，先做 [F01 两行练习](../books/00-foundations/01-environment-and-learning.md)。
+
+~~~python
+from projects.evidence_workshop import scope, trace, change_after_retrieval
+
+for person in scope():
+    names = [item["doc_id"] for item in person["visible"]]
+    print(person["tenant"], person["actor"], names)
+
+normal = trace()
+for row in normal["states"]:
+    print(row["status"], row["model_calls"], row["tool_calls"], row["pending_ids"])
+print(normal["result"]["accepted"])
+
+changed = change_after_retrieval("update")
+print(changed["old_revision"], changed["current_revisions"])
+print(changed["run_status"], changed["result"]["accepted"])
+~~~
+
+第一段循环每次拿到一名访问者。`tenant` 表示资料属于哪个小组，`actor` 表示在这个小组中当前是谁。`person["visible"]` 是这个人现在能读到的片段清单。方括号里那一行是列表推导式，按顺序取出每个片段所属的文档编号，收成 `names`。前面三行应当是下面这样。
+
+~~~text
+demo reader ['cache']
+demo owner ['cache', 'private']
+another-tenant reader ['cache']
+~~~
+
+同一个小组里普通读者比作者少看一份资料。第一行和第三行虽然都列出 `cache`，它们却属于两个小组。只记文档编号就无法区分这两份资料。
+
+第二段的 `trace()` 会自己创建练习环境，代替普通读者完成一次提问。运行时每一步记录正在做什么、模型已经调用多少次、工具已经执行多少次、还有哪些工具请求在排队。把这些值看成当时的状态。沿着第二段的四行输出读一遍。
+
+| 当时状态 | 已问模型几次 | 已查资料几次 | 还在排队的请求 | 现在应该做什么 |
+|---|---|---|---|---|
+| `ready` | 0 | 0 | `[]` | 把问题交给模型 |
+| `tools` | 1 | 0 | `['search-1']` | 程序执行这次搜索 |
+| `ready` | 1 | 1 | `[]` | 把找到的片段连同原问题交给模型 |
+| `finished` | 2 | 1 | `[]` | 应用程序核对回答与证据 |
+
+`search-1` 用来把一次工具请求和对应结果配到一起。注意第二行，模型已经提出请求，资料仍然没查过。最后一行的 `finished` 表示这次运行已结束，还要看 `accepted` 才知道回答通过了交付检查。正常示例应为 `True`。
+
+第三段重新开一轮实验，在取回证据之后、再问模型之前，让作者更新公开笔记。`revision` 是版本号，原版为 1，重新查询时只剩 `[2]`。最后打印 `error False`。这一次系统在再次使用旧片段前发现了变化，运行中止。它不能把第 1 版的摘录改贴成第 2 版的来源。
+
+**先猜后跑。** 把 `"update"` 换成 `"delete"`，第三段会看到 `1 []` 和 `error False`。若另一次实验等到运行结束才改文档，历史记录中仍可能是 `finished`，交付检查却会拒绝旧证据。第七阶段会分开制造这两种情况。想追踪实现，先到 [evidence_workshop.py](evidence_workshop.py) 找 `change_after_retrieval` 中连续的两次 `step`，再到 [evidence_agent.py](evidence_agent.py) 看 `EvidenceHarness.step` 和 `finalize` 分别何时检查来源。
+
+### 遇到哪种问题，就补哪一课
+
+| 你想弄明白的那一步 | 对应练习 |
+|---|---|
+| 方括号取值、循环、列表和函数返回 | [F06](../books/00-foundations/06-python-values-control-functions.md) 与 [F07](../books/00-foundations/07-modules-objects-iterators.md) |
+| `with` 结束时资源由谁关闭，程序出错后哪些写入保留 | [F08](../books/00-foundations/08-files-exceptions-sqlite.md) 的重复编号实验 |
+| 模型为什么被调用两次，工具结果如何配回原请求 | [A01](../books/01-agent-engineering/01-loop.md) 和 [A02](../books/01-agent-engineering/02-protocols.md) |
+| 怎样区别同一篇文章里的两段话和换过版本的同一段话 | [R02](../books/02-retrieval-memory-graphs/02-chunking-and-identities.md) 和 [R08](../books/02-retrieval-memory-graphs/08-ingestion-access-lifecycle.md) |
+
+后面从一个普通字典重新搭出刚才运行的程序。每完成一个阶段，就去 [工作坊测试](../tests/test_projects_workshop.py) 或 [项目测试](../tests/test_projects.py) 找一条对应断言。真实模型接入放在第八阶段的末尾。
 
 ## 第一阶段：先把“系统成功”写成能够判断的条件
 
@@ -18,7 +75,7 @@
 
 再把成功拆细一点。回答文字相关，属于检索与生成质量；引文确实来自某个来源，属于证据关系；来源当前可见，属于权限与版本；工具没有重复执行，属于运行可靠性；程序能在中断后继续，属于持久化。把它们分别写成观察项，才知道某次失败应该查检索函数、工具循环，还是版本检查。
 
-本项目先采用严格摘录：每个主张就是某个 chunk 中的一段原文。这样可以用确定的字符串关系检查“这一句话是否来自这份证据”。这不等于证明来源讲的事实是真的。例如原文若错误地写着“所有缓存都可跨模型共享”，精确引用仍会通过出处检查。你必须清楚自己建立了哪一种保证，才能在后面正确增加语义判断。
+本项目先采用严格摘录。回答中每个要表达的结论称为主张（claim），在这一步要从一个具体片段里逐字取出。这样可以用确定的字符串关系检查“这一句话是否来自这份证据”。这不等于证明来源讲的事实是真的。例如原文若错误地写着“所有缓存都可跨模型共享”，精确引用仍会通过出处检查。你必须清楚自己建立了哪一种保证，才能在后面正确增加语义判断。
 
 ### 2. 写一张行为表，再开始编程
 
@@ -141,6 +198,8 @@ python -m projects.evidence_workshop purge-recreate
 
 ### 7. 为什么先构造可见集合，再计算统计量
 
+接下来会在代码中遇到三个缩写。BM25 按查询词在文中出现的情况打分。通常一个词在很多文档中都能见到，它就比较难区分不同文档。TF-IDF 给每个词分配一个考虑出现次数和稀有程度的数，排成一组后就能用向量的夹角比较查询与文章。RRF 则把前两种做法排出的名次合在一起。若暂时还不会推公式，可以先把两份按名次排好的文档列表当作输入，到第 8 节算一次融合分数。逐项计算过程可回看 [词频与 BM25](../books/02-retrieval-memory-graphs/03-bm25-from-counts.md)、[向量与索引](../books/02-retrieval-memory-graphs/04-vectors-and-indexes.md) 和[混合检索](../books/02-retrieval-memory-graphs/05-hybrid-rerank-evaluation.md)。
+
 在当前小语料实现里，hybrid 先调用 corpus.visible(context)，得到当前上下文可访问的 chunk，然后分别构建 BM25 与 TF-IDF 索引，最后按排名融合。这样做意味着不可见文档不参与候选，也不参与词频、文档频率和向量空间的统计。它让教学中的权限语义很直接，代价是每次查询重建小索引，不能拿来宣称大规模性能。
 
 如果你先在整库里检索 top-3，再从三个结果中去掉不可见项，会发生什么？假设整库前三名恰好全是私有文档，而第四名是很好的公开证据。过滤后你得到空列表，错误地以为当前用户没有相关材料。即使最终没有直接泄漏正文，召回质量也已经被候选截断影响。这就是权限过滤位置与检索质量相互作用的一个具体例子。
@@ -205,9 +264,9 @@ with CorpusStore() as corpus:
 
 ## 第四阶段：把可信身份与模型参数分开连接
 
-### 10. 闭包如何绑定搜索的身份
+### 10. 搜索函数怎样记住当前访问者
 
-make_harness 接收 corpus、context 与 ledger，然后在函数内部定义 search。search 的显式参数只有 args，但它还使用外层已经传入的 corpus 与 context。这种内部函数保留对外层变量绑定的访问，称为闭包。你不需要把它想成特殊权限机制，先把它当作 Python 的名字查找规则来理解。
+`make_harness` 接收资料库 `corpus`、可信的当前访问身份 `context` 和运行账本 `ledger`，然后在函数内部定义搜索函数 `search`。search 的显式参数只有 args，但它还使用外层已经传入的 corpus 与 context。这种内部函数保留对外层变量绑定的访问，称为闭包。你不需要把它想成特殊权限机制，先把它当作 Python 的名字查找规则来理解。
 
 ~~~python
 def make_search(corpus, context):
@@ -254,6 +313,10 @@ python -m projects.evidence_workshop forged-identity
 观察 tool_outcome 中的 invalid_arguments，而不是只看最终空列表。空列表也可能是“没搜到”，只有错误码才能证明额外身份字段在工具执行前被拒绝。最终空 claims 与 abstain=true 可以是格式有效的拒答，因此 result.accepted 可以为 true；这不表示伪造身份成功，而表示应用接受了一个明确的无证据回答。
 
 ## 第五阶段：把一轮模型、一次工具与一次保存区分开
+
+在 [evidence_agent.py](evidence_agent.py) 里先认清三个对象。`corpus` 保存可以搜索的资料，`ledger` 是记录任务状态和工具执行结果的账本，`harness` 则是安排谁在何时执行、何时保存的控制程序。把本轮对话和待办事项在某一刻的样子完整记下来，叫作快照。刚才的 `trace` 给我们看的是几次快照中的部分字段。
+
+把工具执行和对话保存分开观察。若你在账本上看到了 `search-1` 的结果，但对话里尚无对应的 `tool` 消息，说明这两处进度可能不一致。恢复程序要先确认这条账本记录属于当前这次请求，才能决定能否用已保存结果补全对话。不能凭“聊天框里没有”直接推断工具没有执行过。
 
 ### 12. 对着四行状态表执行，不先读整个框架
 
@@ -329,7 +392,29 @@ Harness 在调用模型前，先增加 model_calls，把 inflight_model 设为 t
 
 预算检查也有一个值得观察的顺序。工具结果可能已经产生并留在账本，但其字符数超过剩余对话预算；此时运行会停在 limit，结果保留在账本，未必进入 transcript。不能把“对话没有看到结果”理解成“工具没执行”。需要检查代码中的操作先后，才能解释副作用和输出状态。
 
-### 16. 一段完整 transcript 为什么有四条消息
+### 16. 完整对话记录为什么有四条消息
+
+先打开一次完整的消息列表，亲自把“谁提出请求”“谁执行了它”和“最后引用了哪条结果”串起来。下面只观察开头的固定样例，所以明确使用第二、第三、第四条消息。正文后面的通用处理代码还要按身份和编号寻找消息。
+
+~~~python
+import json
+from projects.evidence_workshop import trace
+
+messages = trace()["messages"]
+call = messages[1]["tool_calls"][0]
+reply = messages[2]
+evidence = json.loads(reply["content"])["value"][0]
+claim = json.loads(messages[3]["content"])["claims"][0]
+print(call["function"]["name"], call["id"], reply["tool_call_id"])
+print(evidence["doc_id"], evidence["revision"])
+print(claim["chunk_id"] == evidence["chunk_id"], claim["text"] in evidence["text"])
+~~~
+
+索引从 0 开始，`messages[1]` 是模型第一次回应。它里面的 `tool_calls` 是一个列表，`[0]` 取本次唯一的请求。`reply["content"]` 是一整段 JSON 文字，所以先用 `json.loads` 解开，才可以按名字找到 `value` 中的片段。同理，从最终回答的 `claims` 中取第一句话。
+
+第一行应为 `search_evidence search-1 search-1`。两个 `search-1` 说明这份工具结果对应那次请求。第二行为 `cache 1`，说明取到的资料是文档 cache 的第 1 版。第三行是 `True True`，先比较是否引用同一片段，再检查这句话是否逐字出现在原文中。这三行分别回答请求关联、资料身份和摘录关系三个问题。
+
+**自己改坏一次。** 在输出前临时加一行 `claim["text"] = "所有模型都能共享缓存"`，引用编号保持不变。最后一行会变为 `True False`。即使两个判断都为真，仍需按当前访问者和最新版本核对一次。这里的三行输出是用来学习数据关系的，正式交付仍走第六阶段的完整检查。
 
 正常完成后，对话依次包含用户问题、assistant 工具请求、tool 结果和 assistant 最终答案。第二条与第三条通过调用 ID 关联。第三条的 content 是 JSON 字符串，内部结构有 ok 和 value；第四条的 content 又是一段最终回答 JSON。两者都是字符串，但含义与 schema 不同。
 
@@ -341,7 +426,7 @@ Harness 在调用模型前，先增加 model_calls，把 inflight_model 设为 t
 
 ## 第六阶段：把“模型完成”与“答案可接受”分开
 
-### 17. finalize 的每一道检查保护了什么
+### 17. 交付前的 finalize 函数逐项核对什么
 
 先检查运行身份绑定。当前 context 必须与 run_started 中持久保存的 tenant、actor、规范 groups 一致，否则返回 run_context_mismatch，不向另一身份交付旧任务结果。这个检查也拒绝没有绑定记录的旧项目快照，不根据调用方猜测历史身份。
 

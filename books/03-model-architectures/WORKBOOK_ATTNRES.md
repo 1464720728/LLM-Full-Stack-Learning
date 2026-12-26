@@ -11,6 +11,27 @@ python -m unittest discover -s tests -p 'test_models_attnres.py' -v
 
 运行只需NumPy和CPU，无网络、无权重下载。代码在[labs/models/block_attnres_decoder.py](../../labs/models/block_attnres_decoder.py)，测试在[tests/test_models_attnres.py](../../tests/test_models_attnres.py)。模型使用随机权重，验证的是前向语义与状态正确性；不具备已训练语言能力。
 
+## 先看日志中的四个名字，查清哪个时刻封存
+
+假设模型有三层，每层先做一次注意力，再做一次前馈，合计六次子层计算。规定每四次子层计算凑成一个块。正在累加的部分记作 `partial`，把一份完成的结果单独保存、后续不再改它叫封存。容易写错的地方在于第 4 号子层究竟先读取旧内容，还是先新建一份空内容。下面直接检查整台小模型留下的记录。
+
+```python
+from labs.models.core import DecoderConfig
+from labs.models.block_attnres_decoder import TinyBlockAttnResDecoder
+
+cfg = DecoderConfig(layers=3, dim=4, heads=2, kv_heads=1)
+model = TinyBlockAttnResDecoder(cfg, block_sublayers=4)
+scores, audit = model.forward([1, 2], return_trace=True)
+for event in audit["events"]:
+    print(event["sublayer"], event["kind"], event["source_labels"],
+          event["sealed_after_mix"])
+print(scores.shape)
+```
+
+`return_trace=True` 要求保留中间信息。每条事件依次打印当前编号、负责的操作、刚刚读过的来源、读完后封存的名字。`partial[0:4]` 采用 Python 的左闭右开规则，对应 0、1、2、3 四次更新。第 4 号事件应先看到 `embedding` 和 `partial[0:4]`，才会把后者封存为 `block[0:4]`。第 5 号事件会看到前述两份封存结果与新块的 `partial[4:5]`。
+
+**查错题。** 明明只有六个子层，为什么日志有七条？末尾第 6 号事件是输出头（head），还要从所有剩余来源读一次，才能得到每个词元的分数。它不会再多生成一份 K/V 缓存。词表采用配置默认的 32 项，最后打印 `(2, 32)`。若把 `block_sublayers` 改为 2，编号 2、4 两处都要在读后封存，每个子层的输入来源数会改变。
+
 ## 1. 先把四类对象放在不同的纸格中
 
 你已有`TinyDecoder`：一个变量x沿着层前进，每个子层输出都加回x。现在把这一个变量拆成“已完成来源列表”和“当前块partial”。再加两种读操作：token attention沿历史token读取K/V，depth attention沿已完成来源与partial读取表示。它们在代码里各有明确位置。

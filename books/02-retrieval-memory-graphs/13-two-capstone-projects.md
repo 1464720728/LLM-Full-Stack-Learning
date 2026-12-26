@@ -1,6 +1,39 @@
 # R13 两个完整项目：从空数据库到可验证的知识与记忆助手
 
-先修 R01–R12。本章把前面机制连成两个可运行工程：项目 A 是带权限、版本和引用的知识助手，项目 B 是可更正、可过期、可遗忘的记忆助手。参考实现已经存在，默认全部离线、CPU、虚构数据。目标不是做一个只会回复的界面，而是让你能预测数据如何变化、解释失败在哪里、独立替换一个组件且不破坏其他契约。
+## 演示里查得到，重启之后还能查到吗？
+
+先认识命令行接口（CLI）。在仓库根目录运行下面两行。`-m` 让 Python 按包名找到模块。第一行的 `ask` 是查询动作，双引号把中间有空格的两个词作为一个问题。`--demo` 会在查询前放入虚构材料。第二行的 `demo` 演示修正后再忘记，使用默认的内存数据库即可。
+
+```bash
+python -m labs.knowledge.assistant ask "KV cache" --demo
+python -m labs.knowledge.memory_assistant demo
+```
+
+第一行查看 `abstain`，它为 `false` 表示程序给出了回答。`claims` 中能找到编号 `cache` 和版本 1。第二行查看 `revisions` 为 `[1, 2]`、`active` 中只剩版本 2，最后 `history_after_forget` 为空。两行是独立演示。默认的 `:memory:` 表示数据库只在当前连接中存在。要验证重开后的状态，得把数据写到文件。
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from labs.knowledge.store import CorpusStore, Context
+from labs.knowledge.memory import MemoryStore
+from labs.knowledge.rag import answer_report
+
+with TemporaryDirectory() as folder13:
+    docs13 = Path(folder13) / "docs.db"
+    prefs13 = Path(folder13) / "prefs.db"
+    with CorpusStore(docs13) as library13, MemoryStore(prefs13) as reader13:
+        library13.ingest("team", "guide", "Help", "cache guide", allowed=("*",))
+        reader13.remember("team", "lin", "style", "给算例", "虚构请求1")
+    with CorpusStore(docs13) as library13, MemoryStore(prefs13) as reader13:
+        report13 = answer_report(library13, Context("team", "lin"), "cache")
+        assert report13["claims"][0]["doc_id"] == "guide"
+        assert reader13.recall("team", "lin")[0].value == "给算例"
+        print(report13["claims"][0]["validation"])
+```
+
+两个内层 `with` 同级，第一次结束时连接已关，第二次按相同路径重新打开。两条断言分别验证知识条目的来源与用户要求，打印 `verified_exact_extract`，表示能够对照原文核实这段直接摘录。外层结束后才清理文件。若第二次把 `lin` 全部改成 `mei`，租户内公开的知识仍能读，个人偏好应为空。这时要把读取偏好的断言换成 `assert reader13.recall("team", "mei") == []`。把“查到内容”和“记住用户偏好”分开测，才能找出问题在哪一层。
+
+现在用 R01–R12 的组件重走知识助手和记忆助手的执行过程。每走一步，先写下数据库里应该多了什么，查询应当返回什么。参考实现都用虚构数据，默认不调用外部服务。
 
 ## 小课一：先写交付标准，再开始敲代码
 
@@ -8,7 +41,7 @@
 
 这两个项目共享许多机制，但对象不同。知识文档有逻辑 ID、正文、片段与授权；记忆有 owner、key、kind、value 与过期时间。不要为了复用代码把两者强行塞进同一张表，造成文档版本与个人偏好状态混乱。可以共享哈希、JSON、事务与测试方法，保留各自数据契约。
 
-交付物包括代码、固定虚构数据、命令行入口、测试、实验记录与已知限制。界面可以以后加，第一版先保证 CLI 能完整演示生命周期。一个陌生读者按照命令能重现结果，比一张漂亮截图更有价值。所有路径从仓库根目录运行，Windows 可以用原生 Python 或 WSL，Linux 服务器 CPU 足够，不需要 H100。
+交付物包括代码、固定虚构数据、命令行入口、测试、实验记录与已知限制。界面可以以后加，第一版先保证 CLI 能完整演示生命周期。一个陌生读者按照命令能重现结果，比一张漂亮截图更有价值。所有路径从仓库根目录运行，Windows 可以用原生 Python 或适用于 Windows 的 Linux 子系统（WSL），Linux 服务器 CPU 足够，不需要 H100。
 
 ## 小课二：建立项目目录与环境意识
 
@@ -27,7 +60,7 @@ python -m labs.knowledge.memory_assistant demo
 
 ## 小课三：项目 A 的模块责任与调用链
 
-text.py 负责分词、精确切块与确定性 digest；store.py 负责文档快照、权限、事务、删除与墓碑；retrieval.py 负责 BM25、教学 TF-IDF、融合与选择；rag.py 负责上下文预算、引用验证与严格抽取报告；assistant.py 负责命令行解析和把这些模块接起来。模型生成不是默认依赖，因此你能在 CPU 上观察完整证据链。
+text.py 负责分词、精确切块与确定性 digest；store.py 负责文档快照、权限、事务、删除与墓碑；retrieval.py 负责 BM25、按词频和逆文档频率构造词向量的 TF-IDF 示例、融合与选择；rag.py 负责上下文预算、引用验证与严格抽取报告；assistant.py 负责命令行解析和把这些模块接起来。模型生成不是默认依赖，因此你能在 CPU 上观察完整证据链。
 
 一次 ask 的顺序是取得 Context，读取当前可见 chunks，构建检索统计，得到 Hit，打包证据，生成抽取 Claim，最终重新验证来源并输出报告。Context 不是 query 的一部分，Hit.score 不是事实概率，Claim 与 Citation 分开。每个对象的含义在前面章节已经手算，本项目要求你在真实调用链中再次识别它们。
 
@@ -291,7 +324,7 @@ with CorpusStore() as store:
 
 **练习十，故障回滚。** 在独立事务演示中插入部分行后抛异常，所有写入回滚。R08 给出完整 SQLite 代码。项目验收再检查活动文档版本不变，不能只看异常被捕获。外部向量库不在同一事务内，需要准备与发布状态机。
 
-**练习十一，替换检索器。** 保留 Context、Chunk、Hit 与引用契约，只把候选排序替换为真实 dense_search。必须保持授权前置、模型配置与维度一致、响应 index 恢复、输出前版本复核。质量评价用标注相关来源，不用 ANN 近邻召回冒充语义效果。
+**练习十一，替换检索器。** 保留 Context、Chunk、Hit 与引用契约，只把候选排序替换为真实 dense_search。必须保持授权前置、模型配置与维度一致、响应 index 恢复、输出前版本复核。质量评价用标注相关来源，另算近似最近邻检索（ANN）对精确最近邻的覆盖率，分别报告两个结果。
 
 **练习十二，完整演示。** 从新库开始执行摄入、查询、越权拒绝、更新、旧引用失效、关闭重开、记忆纠正、过期、遗忘重建。交付命令、预期与实际输出、一条故障及修复、未执行项。参考工程入口为 assistant、memory_assistant 与 projects.evidence_workshop，不接受只有功能愿望清单。
 

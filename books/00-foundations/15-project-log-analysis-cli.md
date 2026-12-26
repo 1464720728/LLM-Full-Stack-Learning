@@ -2,6 +2,42 @@
 
 > 先修F01–F14。入口：`python -m labs.foundations.log_project`。参考实现：`labs/foundations/log_project.py`。本项目只用标准库，默认使用内置合成数据，不读取公司日志、不调用模型、不占GPU。
 
+## 请求失败了，这条日志还能算进去吗
+
+把请求经过的时间记成毫秒，1000 毫秒等于 1 秒。每次请求写一行，记录请求编号、耗时、处理的文字片段数、请求结果。把每条记录各自写成一整行 JSON，就得到了 JSON Lines，文件经常以 `.jsonl` 结尾。我们先用列表存放这些行，排除读文件造成的干扰。
+
+```python
+from labs.foundations.log_project import analyze
+lines = [
+    '{"request_id":"r1","latency_ms":10,"tokens":2,"status":"ok"}',
+    '',
+    '{"request_id":"r2","latency_ms":90,"tokens":3,"status":"error"}',
+    '{"request_id":"r1","latency_ms":10,"tokens":2,"status":"ok"}',
+    'broken',
+]
+report = analyze(lines)
+print(report["valid"], report["invalid"], report["tokens"])
+print(report["status_counts"])
+print(report["latency_ms"])
+print(report["errors"])
+```
+
+先遮住输出，用两张纸分别记录“已收下哪些编号”和“哪几行不能收”。`analyze` 在默认设置下一行一行看，直到读完才生成报告。最后四行都从同一份字典按名字取结果。
+
+| 原行号 | 看到了什么 | 已收编号 | 错误行号 |
+|---|---|---|---|
+| 1 | 格式合格，请求成功 | r1 | 暂无 |
+| 2 | 空行，略过 | r1 | 暂无 |
+| 3 | 格式合格，请求失败 | r1、r2 | 暂无 |
+| 4 | 已经收过 r1 | r1、r2 | 4 |
+| 5 | 无法解析成 JSON | r1、r2 | 4、5 |
+
+因此第一行输出是 `2 2 5`。五行中有一行空白，两条有效记录，两条坏记录，有效记录里的文字片段数是 2 加 3。第二行 `{'ok': 1, 'error': 1}` 表示请求成功和失败各一次。第三行的平均耗时是 50 毫秒。按从小到大排序，找至少覆盖一半记录的第一项，得到 10 毫秒。要覆盖至少 95% 的记录，就要取到第二项 90 毫秒。这种按排名向上取整的分位数算法，在只有两项时也不会把中间两个数平均。第四行错误清单所指的行号包含被跳过的空行。
+
+**练习。** 把第一条的 `"tokens":2` 改成 `"tokens":true`。第 4 行现在算重复吗？打开 [log_project.py](../../labs/foundations/log_project.py)，看 `parse_record` 与 `seen.add` 的先后。
+
+**答案。** 第 1 行中的真假值未通过整数检查，尚未登记 r1。第 4 行成为第一次收下的 r1。有效、无效、片段总数仍分别是 2、2、5，错误行号却变为 1 和 5。只检查总数的测试看不到这个差别。如果同时改成 `analyze(lines, strict=True)`，会在第 1 行抛出异常并终止，得不到整份报告。
+
 ## 1. 项目需求先写成可验收合同
 
 我们要分析JSONL请求日志，输出有效记录数、无效记录数、token总数、状态计数、平均延迟、p50和p95，以及错误行号。你需要处理坏数据，而不只是对三条干净样例求平均。
@@ -14,7 +50,7 @@
 
 ## 2. 第一阶段：先把数据表示成对象
 
-`Record`使用frozen dataclass：request_id、latency_ms、tokens、status。frozen阻止常规字段重新赋值，帮助我们把解析后的记录看作不可变值；它不等于深度不可变的万能保证，但此处字段都是简单值。
+打开 `log_project.py`，找到 `class Record:` 上方的 `@dataclass(frozen=True)`。以 `@` 开头的这一行叫装饰器，它让 Python 根据下面列出的字段生成创建记录等常用操作。`Record("r1", 10.0, 2, "ok")` 的四项依次进入 `request_id`、`latency_ms`、`tokens`、`status`。`frozen=True` 会阻止常规的字段重新赋值。这里每项都是数字或文字。若将来某个字段里放进列表，仍可能有人往列表里追加内容。
 
 为什么不一直传dict？dict适合接收外部JSON，但内部四处写字符串键容易拼错，字段合同也分散。解析函数把不可信外部表示转换成受控内部对象，之后统计函数可以依赖它满足基本条件。
 

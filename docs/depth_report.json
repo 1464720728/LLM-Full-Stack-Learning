@@ -1,5 +1,5 @@
 {
-  "version": "1.1.1",
+  "version": "1.2.0",
   "baseline_commit": "0f6a672e50715a724da3e4d57c474ec66c627758",
   "scope": "all",
   "chapters": [
@@ -7,7 +7,7 @@
       "path": "books/00-foundations/01-environment-and-learning.md",
       "exists": true,
       "baseline_prose_cjk": 2097,
-      "prose_cjk": 8477,
+      "prose_cjk": 9328,
       "minimum_prose_cjk": 8000,
       "length_met": true
     },
@@ -15,7 +15,7 @@
       "path": "books/00-foundations/02-files-paths-and-encoding.md",
       "exists": true,
       "baseline_prose_cjk": 1873,
-      "prose_cjk": 12370,
+      "prose_cjk": 13400,
       "minimum_prose_cjk": 12000,
       "length_met": true
     },
@@ -23,7 +23,7 @@
       "path": "books/00-foundations/03-shell-pipes-and-text.md",
       "exists": true,
       "baseline_prose_cjk": 1598,
-      "prose_cjk": 12026,
+      "prose_cjk": 12785,
       "minimum_prose_cjk": 12000,
       "length_met": true
     },
@@ -31,7 +31,7 @@
       "path": "books/00-foundations/04-processes-permissions-environment.md",
       "exists": true,
       "baseline_prose_cjk": 1781,
-      "prose_cjk": 12047,
+      "prose_cjk": 12863,
       "minimum_prose_cjk": 12000,
       "length_met": true
     },
@@ -39,7 +39,7 @@
       "path": "books/00-foundations/05-network-ssh-http-json.md",
       "exists": true,
       "baseline_prose_cjk": 1889,
-      "prose_cjk": 12029,
+      "prose_cjk": 12965,
       "minimum_prose_cjk": 12000,
       "length_met": true
     },
@@ -47,7 +47,7 @@
       "path": "books/00-foundations/06-python-values-control-functions.md",
       "exists": true,
       "baseline_prose_cjk": 1864,
-      "prose_cjk": 12127,
+      "prose_cjk": 12988,
       "minimum_prose_cjk": 12000,
       "length_met": true
     },
@@ -55,7 +55,7 @@
       "path": "books/00-foundations/07-modules-objects-iterators.md",
       "exists": true,
       "baseline_prose_cjk": 1948,
-      "prose_cjk": 12071,
+      "prose_cjk": 12580,
       "minimum_prose_cjk": 12000,
       "length_met": true
     },
@@ -63,7 +63,7 @@
       "path": "books/00-foundations/08-files-exceptions-sqlite.md",
       "exists": true,
       "baseline_prose_cjk": 1990,
-      "prose_cjk": 12046,
+      "prose_cjk": 12606,
       "minimum_prose_cjk": 12000,
       "length_met": true
     },
@@ -71,7 +71,7 @@
       "path": "books/00-foundations/09-testing-debugging-and-quality.md",
       "exists": true,
       "baseline_prose_cjk": 1929,
-      "prose_cjk": 12015,
+      "prose_cjk": 12476,
       "minimum_prose_cjk": 12000,
       "length_met": true
     },
@@ -79,7 +79,7 @@
       "path": "books/00-foundations/10-cli-logging-and-interfaces.md",
       "exists": true,
       "baseline_prose_cjk": 1728,
-      "prose_cjk": 8001,
+      "prose_cjk": 8357,
       "minimum_prose_cjk": 8000,
       "length_met": true
     },
@@ -87,7 +87,7 @@
       "path": "books/00-foundations/11-concurrency-async-and-cancellation.md",
       "exists": true,
       "baseline_prose_cjk": 1847,
-      "prose_cjk": 12054,
+      "prose_cjk": 12470,
       "minimum_prose_cjk": 12000,
       "length_met": true
     },
@@ -95,7 +95,7 @@
       "path": "books/00-foundations/12-git-from-snapshots-to-contribution.md",
       "exists": true,
       "baseline_prose_cjk": 2006,
-      "prose_cjk": 12049,
+      "prose_cjk": 12511,
       "minimum_prose_cjk": 12000,
       "length_met": true
     },
@@ -103,7 +103,7 @@
       "path": "books/00-foundations/13-docker-images-containers-volumes.md",
       "exists": true,
       "baseline_prose_cjk": 2122,
-      "prose_cjk": 12022,
+      "prose_cjk": 12582,
       "minimum_prose_cjk": 12000,
       "length_met": true
     },
@@ -111,7 +111,7 @@
       "path": "books/00-foundations/14-math-numpy-and-numerics.md",
       "exists": true,
       "baseline_prose_cjk": 2043,
-      "prose_cjk": 12020,
+      "prose_cjk": 13275,
       "minimum_prose_cjk": 12000,
       "length_met": true
     },
@@ -119,7 +119,7 @@
       "path": "books/00-foundations/15-project-log-analysis-cli.md",
       "exists": true,
       "baseline_prose_cjk": 2178,
-      "prose_cjk": 8025,
+      "prose_cjk": 8557,
       "minimum_prose_cjk": 8000,
       "length_met": true
     },
@@ -127,7 +127,7 @@
       "path": "books/00-foundations/16-project-task-service.md",
       "exists": true,
       "baseline_prose_cjk": 2514,
-      "prose_cjk": 8011,
+      "prose_cjk": 8611,
       "minimum_prose_cjk": 8000,
       "length_met": true
     },
@@ -135,7 +135,7 @@
       "path": "books/01-agent-engineering/01-loop.md",
       "exists": true,
       "baseline_prose_cjk": 2299,
-      "prose_cjk": 10756,
+      "prose_cjk": 11142,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -143,7 +143,7 @@
       "path": "books/01-agent-engineering/02-protocols.md",
       "exists": true,
       "baseline_prose_cjk": 2195,
-      "prose_cjk": 10086,
+      "prose_cjk": 10449,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -151,7 +151,7 @@
       "path": "books/01-agent-engineering/03-tools.md",
       "exists": true,
       "baseline_prose_cjk": 2173,
-      "prose_cjk": 14327,
+      "prose_cjk": 14703,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -159,7 +159,7 @@
       "path": "books/01-agent-engineering/04-state-events.md",
       "exists": true,
       "baseline_prose_cjk": 2399,
-      "prose_cjk": 14075,
+      "prose_cjk": 14442,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -167,7 +167,7 @@
       "path": "books/01-agent-engineering/05-streaming.md",
       "exists": true,
       "baseline_prose_cjk": 1986,
-      "prose_cjk": 14028,
+      "prose_cjk": 14389,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -175,7 +175,7 @@
       "path": "books/01-agent-engineering/06-reliability.md",
       "exists": true,
       "baseline_prose_cjk": 2235,
-      "prose_cjk": 14024,
+      "prose_cjk": 14344,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -183,7 +183,7 @@
       "path": "books/01-agent-engineering/07-context.md",
       "exists": true,
       "baseline_prose_cjk": 2170,
-      "prose_cjk": 14182,
+      "prose_cjk": 14494,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -191,7 +191,7 @@
       "path": "books/01-agent-engineering/08-workspaces.md",
       "exists": true,
       "baseline_prose_cjk": 2148,
-      "prose_cjk": 10175,
+      "prose_cjk": 10540,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -199,7 +199,7 @@
       "path": "books/01-agent-engineering/09-concurrency.md",
       "exists": true,
       "baseline_prose_cjk": 2071,
-      "prose_cjk": 10025,
+      "prose_cjk": 10397,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -207,7 +207,7 @@
       "path": "books/01-agent-engineering/10-durability.md",
       "exists": true,
       "baseline_prose_cjk": 2569,
-      "prose_cjk": 14090,
+      "prose_cjk": 14494,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -215,7 +215,7 @@
       "path": "books/01-agent-engineering/11-workflows.md",
       "exists": true,
       "baseline_prose_cjk": 2083,
-      "prose_cjk": 14074,
+      "prose_cjk": 14383,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -223,7 +223,7 @@
       "path": "books/01-agent-engineering/12-multi-agent.md",
       "exists": true,
       "baseline_prose_cjk": 2028,
-      "prose_cjk": 10005,
+      "prose_cjk": 10346,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -231,7 +231,7 @@
       "path": "books/01-agent-engineering/13-evaluation.md",
       "exists": true,
       "baseline_prose_cjk": 2156,
-      "prose_cjk": 14004,
+      "prose_cjk": 14423,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -239,7 +239,7 @@
       "path": "books/01-agent-engineering/14-coding-agent.md",
       "exists": true,
       "baseline_prose_cjk": 2141,
-      "prose_cjk": 10121,
+      "prose_cjk": 10470,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -247,7 +247,7 @@
       "path": "books/01-agent-engineering/15-integrations.md",
       "exists": true,
       "baseline_prose_cjk": 2224,
-      "prose_cjk": 15287,
+      "prose_cjk": 15872,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -255,7 +255,7 @@
       "path": "books/02-retrieval-memory-graphs/01-evidence-and-retrieval.md",
       "exists": true,
       "baseline_prose_cjk": 2480,
-      "prose_cjk": 10019,
+      "prose_cjk": 10526,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -263,7 +263,7 @@
       "path": "books/02-retrieval-memory-graphs/02-chunking-and-identities.md",
       "exists": true,
       "baseline_prose_cjk": 2192,
-      "prose_cjk": 10023,
+      "prose_cjk": 10439,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -271,7 +271,7 @@
       "path": "books/02-retrieval-memory-graphs/03-bm25-from-counts.md",
       "exists": true,
       "baseline_prose_cjk": 1928,
-      "prose_cjk": 14008,
+      "prose_cjk": 14418,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -279,7 +279,7 @@
       "path": "books/02-retrieval-memory-graphs/04-vectors-and-indexes.md",
       "exists": true,
       "baseline_prose_cjk": 3899,
-      "prose_cjk": 14001,
+      "prose_cjk": 15107,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -287,7 +287,7 @@
       "path": "books/02-retrieval-memory-graphs/05-hybrid-rerank-evaluation.md",
       "exists": true,
       "baseline_prose_cjk": 2073,
-      "prose_cjk": 14006,
+      "prose_cjk": 14570,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -295,7 +295,7 @@
       "path": "books/02-retrieval-memory-graphs/06-rag-and-citations.md",
       "exists": true,
       "baseline_prose_cjk": 2202,
-      "prose_cjk": 14023,
+      "prose_cjk": 14440,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -303,7 +303,7 @@
       "path": "books/02-retrieval-memory-graphs/07-query-planning-and-multihop.md",
       "exists": true,
       "baseline_prose_cjk": 1999,
-      "prose_cjk": 10012,
+      "prose_cjk": 10338,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -311,7 +311,7 @@
       "path": "books/02-retrieval-memory-graphs/08-ingestion-access-lifecycle.md",
       "exists": true,
       "baseline_prose_cjk": 2528,
-      "prose_cjk": 14029,
+      "prose_cjk": 14496,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -319,7 +319,7 @@
       "path": "books/02-retrieval-memory-graphs/09-memory-lifecycle.md",
       "exists": true,
       "baseline_prose_cjk": 2394,
-      "prose_cjk": 14008,
+      "prose_cjk": 14359,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -327,7 +327,7 @@
       "path": "books/02-retrieval-memory-graphs/10-knowledge-graphs.md",
       "exists": true,
       "baseline_prose_cjk": 1780,
-      "prose_cjk": 14030,
+      "prose_cjk": 14423,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -335,7 +335,7 @@
       "path": "books/02-retrieval-memory-graphs/11-graph-rag-and-global-questions.md",
       "exists": true,
       "baseline_prose_cjk": 2117,
-      "prose_cjk": 14032,
+      "prose_cjk": 14396,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -343,7 +343,7 @@
       "path": "books/02-retrieval-memory-graphs/12-agentic-retrieval.md",
       "exists": true,
       "baseline_prose_cjk": 2012,
-      "prose_cjk": 14013,
+      "prose_cjk": 14477,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -351,7 +351,7 @@
       "path": "books/02-retrieval-memory-graphs/13-two-capstone-projects.md",
       "exists": true,
       "baseline_prose_cjk": 2141,
-      "prose_cjk": 10016,
+      "prose_cjk": 10328,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -359,7 +359,7 @@
       "path": "books/02-retrieval-memory-graphs/14-open-source-reading-and-frontiers.md",
       "exists": true,
       "baseline_prose_cjk": 2646,
-      "prose_cjk": 10565,
+      "prose_cjk": 11085,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -367,7 +367,7 @@
       "path": "books/03-model-architectures/01-tokens-tensors.md",
       "exists": true,
       "baseline_prose_cjk": 2090,
-      "prose_cjk": 10274,
+      "prose_cjk": 11159,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -375,7 +375,7 @@
       "path": "books/03-model-architectures/02-gradients-training.md",
       "exists": true,
       "baseline_prose_cjk": 1822,
-      "prose_cjk": 14098,
+      "prose_cjk": 14953,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -383,7 +383,7 @@
       "path": "books/03-model-architectures/03-attention.md",
       "exists": true,
       "baseline_prose_cjk": 1816,
-      "prose_cjk": 14038,
+      "prose_cjk": 14772,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -391,7 +391,7 @@
       "path": "books/03-model-architectures/04-original-transformer.md",
       "exists": true,
       "baseline_prose_cjk": 1898,
-      "prose_cjk": 14080,
+      "prose_cjk": 14676,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -399,7 +399,7 @@
       "path": "books/03-model-architectures/05-dense-decoder.md",
       "exists": true,
       "baseline_prose_cjk": 1864,
-      "prose_cjk": 14003,
+      "prose_cjk": 14645,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -407,7 +407,7 @@
       "path": "books/03-model-architectures/06-kv-gqa.md",
       "exists": true,
       "baseline_prose_cjk": 1741,
-      "prose_cjk": 14041,
+      "prose_cjk": 14743,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -415,7 +415,7 @@
       "path": "books/03-model-architectures/07-latent-attention.md",
       "exists": true,
       "baseline_prose_cjk": 1704,
-      "prose_cjk": 10264,
+      "prose_cjk": 10868,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -423,7 +423,7 @@
       "path": "books/03-model-architectures/08-moe.md",
       "exists": true,
       "baseline_prose_cjk": 1727,
-      "prose_cjk": 14021,
+      "prose_cjk": 14562,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -431,7 +431,7 @@
       "path": "books/03-model-architectures/09-sparse-attention.md",
       "exists": true,
       "baseline_prose_cjk": 1912,
-      "prose_cjk": 10025,
+      "prose_cjk": 10959,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -439,7 +439,7 @@
       "path": "books/03-model-architectures/10-linear-attention.md",
       "exists": true,
       "baseline_prose_cjk": 1731,
-      "prose_cjk": 14010,
+      "prose_cjk": 14556,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -447,7 +447,7 @@
       "path": "books/03-model-architectures/11-state-space.md",
       "exists": true,
       "baseline_prose_cjk": 1765,
-      "prose_cjk": 14028,
+      "prose_cjk": 14686,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -455,7 +455,7 @@
       "path": "books/03-model-architectures/12-hybrid-residuals.md",
       "exists": true,
       "baseline_prose_cjk": 2175,
-      "prose_cjk": 14011,
+      "prose_cjk": 15003,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -463,7 +463,7 @@
       "path": "books/03-model-architectures/13-quantization.md",
       "exists": true,
       "baseline_prose_cjk": 1750,
-      "prose_cjk": 10054,
+      "prose_cjk": 10551,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -471,7 +471,7 @@
       "path": "books/03-model-architectures/14-training-modalities.md",
       "exists": true,
       "baseline_prose_cjk": 2029,
-      "prose_cjk": 10126,
+      "prose_cjk": 11485,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -479,7 +479,7 @@
       "path": "books/03-model-architectures/15-tiny-language-model.md",
       "exists": true,
       "baseline_prose_cjk": 1845,
-      "prose_cjk": 10018,
+      "prose_cjk": 10597,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -487,7 +487,31 @@
       "path": "books/03-model-architectures/16-architecture-study.md",
       "exists": true,
       "baseline_prose_cjk": 2141,
-      "prose_cjk": 11209,
+      "prose_cjk": 12283,
+      "minimum_prose_cjk": 10000,
+      "length_met": true
+    },
+    {
+      "path": "books/03-model-architectures/18-loop-transformer.md",
+      "exists": true,
+      "baseline_prose_cjk": null,
+      "prose_cjk": 10221,
+      "minimum_prose_cjk": 10000,
+      "length_met": true
+    },
+    {
+      "path": "books/03-model-architectures/19-minimax-msa2.md",
+      "exists": true,
+      "baseline_prose_cjk": null,
+      "prose_cjk": 10670,
+      "minimum_prose_cjk": 10000,
+      "length_met": true
+    },
+    {
+      "path": "books/03-model-architectures/20-architecture-axes.md",
+      "exists": true,
+      "baseline_prose_cjk": null,
+      "prose_cjk": 10642,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -495,7 +519,7 @@
       "path": "books/04-inference-systems/01-request-lifecycle.md",
       "exists": true,
       "baseline_prose_cjk": 2069,
-      "prose_cjk": 13158,
+      "prose_cjk": 13802,
       "minimum_prose_cjk": 13000,
       "length_met": true
     },
@@ -503,7 +527,7 @@
       "path": "books/04-inference-systems/02-scheduling.md",
       "exists": true,
       "baseline_prose_cjk": 2112,
-      "prose_cjk": 13032,
+      "prose_cjk": 13502,
       "minimum_prose_cjk": 13000,
       "length_met": true
     },
@@ -511,7 +535,7 @@
       "path": "books/04-inference-systems/03-paged-kv.md",
       "exists": true,
       "baseline_prose_cjk": 2045,
-      "prose_cjk": 13013,
+      "prose_cjk": 13439,
       "minimum_prose_cjk": 13000,
       "length_met": true
     },
@@ -519,7 +543,7 @@
       "path": "books/04-inference-systems/04-prefix-cache.md",
       "exists": true,
       "baseline_prose_cjk": 1908,
-      "prose_cjk": 13027,
+      "prose_cjk": 13578,
       "minimum_prose_cjk": 13000,
       "length_met": true
     },
@@ -527,7 +551,7 @@
       "path": "books/04-inference-systems/05-preemption-cancellation.md",
       "exists": true,
       "baseline_prose_cjk": 2025,
-      "prose_cjk": 13036,
+      "prose_cjk": 13506,
       "minimum_prose_cjk": 13000,
       "length_met": true
     },
@@ -535,7 +559,7 @@
       "path": "books/04-inference-systems/06-runner-backends.md",
       "exists": true,
       "baseline_prose_cjk": 1652,
-      "prose_cjk": 13028,
+      "prose_cjk": 13473,
       "minimum_prose_cjk": 13000,
       "length_met": true
     },
@@ -543,7 +567,7 @@
       "path": "books/04-inference-systems/07-sampling-streaming.md",
       "exists": true,
       "baseline_prose_cjk": 1667,
-      "prose_cjk": 9837,
+      "prose_cjk": 10264,
       "minimum_prose_cjk": 9000,
       "length_met": true
     },
@@ -551,7 +575,7 @@
       "path": "books/04-inference-systems/08-measurement.md",
       "exists": true,
       "baseline_prose_cjk": 1729,
-      "prose_cjk": 9117,
+      "prose_cjk": 9467,
       "minimum_prose_cjk": 9000,
       "length_met": true
     },
@@ -559,7 +583,7 @@
       "path": "books/04-inference-systems/09-source-reading.md",
       "exists": true,
       "baseline_prose_cjk": 1916,
-      "prose_cjk": 13129,
+      "prose_cjk": 13710,
       "minimum_prose_cjk": 13000,
       "length_met": true
     },
@@ -567,7 +591,7 @@
       "path": "books/04-inference-systems/10-parallelism.md",
       "exists": true,
       "baseline_prose_cjk": 1699,
-      "prose_cjk": 13008,
+      "prose_cjk": 13527,
       "minimum_prose_cjk": 13000,
       "length_met": true
     },
@@ -575,7 +599,7 @@
       "path": "books/04-inference-systems/11-pd-disaggregation.md",
       "exists": true,
       "baseline_prose_cjk": 1668,
-      "prose_cjk": 13015,
+      "prose_cjk": 13521,
       "minimum_prose_cjk": 13000,
       "length_met": true
     },
@@ -583,7 +607,7 @@
       "path": "books/04-inference-systems/12-numerics-determinism.md",
       "exists": true,
       "baseline_prose_cjk": 1839,
-      "prose_cjk": 9282,
+      "prose_cjk": 9709,
       "minimum_prose_cjk": 9000,
       "length_met": true
     },
@@ -591,7 +615,7 @@
       "path": "books/04-inference-systems/13-capacity.md",
       "exists": true,
       "baseline_prose_cjk": 1518,
-      "prose_cjk": 9255,
+      "prose_cjk": 9689,
       "minimum_prose_cjk": 9000,
       "length_met": true
     },
@@ -599,7 +623,7 @@
       "path": "books/04-inference-systems/14-diagnostics.md",
       "exists": true,
       "baseline_prose_cjk": 1731,
-      "prose_cjk": 9084,
+      "prose_cjk": 9566,
       "minimum_prose_cjk": 9000,
       "length_met": true
     },
@@ -607,7 +631,7 @@
       "path": "books/04-inference-systems/15-hardware-labs.md",
       "exists": true,
       "baseline_prose_cjk": 2055,
-      "prose_cjk": 9266,
+      "prose_cjk": 9737,
       "minimum_prose_cjk": 9000,
       "length_met": true
     },
@@ -615,7 +639,7 @@
       "path": "books/04-inference-systems/16-capstones.md",
       "exists": true,
       "baseline_prose_cjk": 2099,
-      "prose_cjk": 10977,
+      "prose_cjk": 11349,
       "minimum_prose_cjk": 9000,
       "length_met": true
     },
@@ -623,7 +647,7 @@
       "path": "books/04-inference-systems/17-source-workbook.md",
       "exists": true,
       "baseline_prose_cjk": 4365,
-      "prose_cjk": 13784,
+      "prose_cjk": 14191,
       "minimum_prose_cjk": 13000,
       "length_met": true
     },
@@ -631,7 +655,7 @@
       "path": "books/04-inference-systems/18-state-workbook.md",
       "exists": true,
       "baseline_prose_cjk": 4486,
-      "prose_cjk": 13163,
+      "prose_cjk": 13983,
       "minimum_prose_cjk": 13000,
       "length_met": true
     },
@@ -639,7 +663,7 @@
       "path": "books/04-inference-systems/19-numeric-paged-kv.md",
       "exists": true,
       "baseline_prose_cjk": 2823,
-      "prose_cjk": 13884,
+      "prose_cjk": 14311,
       "minimum_prose_cjk": 13000,
       "length_met": true
     },
@@ -647,7 +671,7 @@
       "path": "books/05-kernels-hardware/01-addresses-layout.md",
       "exists": true,
       "baseline_prose_cjk": 1570,
-      "prose_cjk": 14497,
+      "prose_cjk": 14918,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -655,7 +679,7 @@
       "path": "books/05-kernels-hardware/02-cpp-memory.md",
       "exists": true,
       "baseline_prose_cjk": 1743,
-      "prose_cjk": 14425,
+      "prose_cjk": 14860,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -663,7 +687,7 @@
       "path": "books/05-kernels-hardware/03-cuda-execution.md",
       "exists": true,
       "baseline_prose_cjk": 1410,
-      "prose_cjk": 14052,
+      "prose_cjk": 14435,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -671,7 +695,7 @@
       "path": "books/05-kernels-hardware/04-memory-hierarchy.md",
       "exists": true,
       "baseline_prose_cjk": 1332,
-      "prose_cjk": 14046,
+      "prose_cjk": 14436,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -679,7 +703,7 @@
       "path": "books/05-kernels-hardware/05-reductions-normalization.md",
       "exists": true,
       "baseline_prose_cjk": 1221,
-      "prose_cjk": 14007,
+      "prose_cjk": 14461,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -687,7 +711,7 @@
       "path": "books/05-kernels-hardware/06-gemm.md",
       "exists": true,
       "baseline_prose_cjk": 1318,
-      "prose_cjk": 14029,
+      "prose_cjk": 14373,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -695,7 +719,7 @@
       "path": "books/05-kernels-hardware/07-online-attention.md",
       "exists": true,
       "baseline_prose_cjk": 1486,
-      "prose_cjk": 14017,
+      "prose_cjk": 14393,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -703,7 +727,7 @@
       "path": "books/05-kernels-hardware/08-triton-model.md",
       "exists": true,
       "baseline_prose_cjk": 1248,
-      "prose_cjk": 14019,
+      "prose_cjk": 14385,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -711,7 +735,7 @@
       "path": "books/05-kernels-hardware/09-triton-kernels.md",
       "exists": true,
       "baseline_prose_cjk": 1388,
-      "prose_cjk": 14026,
+      "prose_cjk": 14420,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -719,7 +743,7 @@
       "path": "books/05-kernels-hardware/10-custom-ops-autograd.md",
       "exists": true,
       "baseline_prose_cjk": 1451,
-      "prose_cjk": 14164,
+      "prose_cjk": 14645,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -727,7 +751,7 @@
       "path": "books/05-kernels-hardware/11-quantized-kernels.md",
       "exists": true,
       "baseline_prose_cjk": 1338,
-      "prose_cjk": 10024,
+      "prose_cjk": 10362,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -735,7 +759,7 @@
       "path": "books/05-kernels-hardware/12-moe-grouped-gemm.md",
       "exists": true,
       "baseline_prose_cjk": 1271,
-      "prose_cjk": 10010,
+      "prose_cjk": 10438,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -743,7 +767,7 @@
       "path": "books/05-kernels-hardware/13-streams-events-graphs.md",
       "exists": true,
       "baseline_prose_cjk": 1416,
-      "prose_cjk": 10068,
+      "prose_cjk": 10545,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -751,7 +775,7 @@
       "path": "books/05-kernels-hardware/14-performance-method.md",
       "exists": true,
       "baseline_prose_cjk": 1385,
-      "prose_cjk": 16280,
+      "prose_cjk": 16636,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -759,7 +783,7 @@
       "path": "books/05-kernels-hardware/15-compilation.md",
       "exists": true,
       "baseline_prose_cjk": 1546,
-      "prose_cjk": 15017,
+      "prose_cjk": 15433,
       "minimum_prose_cjk": 14000,
       "length_met": true
     },
@@ -767,7 +791,7 @@
       "path": "books/05-kernels-hardware/16-hopper-blackwell.md",
       "exists": true,
       "baseline_prose_cjk": 1403,
-      "prose_cjk": 10199,
+      "prose_cjk": 10550,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -775,7 +799,7 @@
       "path": "books/05-kernels-hardware/17-warp-persistent-megakernel.md",
       "exists": true,
       "baseline_prose_cjk": 1558,
-      "prose_cjk": 10008,
+      "prose_cjk": 10418,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -783,7 +807,7 @@
       "path": "books/05-kernels-hardware/18-communication-capstone.md",
       "exists": true,
       "baseline_prose_cjk": 1443,
-      "prose_cjk": 10047,
+      "prose_cjk": 10480,
       "minimum_prose_cjk": 10000,
       "length_met": true
     },
@@ -791,7 +815,7 @@
       "path": "projects/P1_EVIDENCE_AGENT.md",
       "exists": true,
       "baseline_prose_cjk": null,
-      "prose_cjk": 16799,
+      "prose_cjk": 18408,
       "minimum_prose_cjk": 12000,
       "length_met": true
     },
@@ -799,12 +823,12 @@
       "path": "projects/P2_MODEL_RUNTIME.md",
       "exists": true,
       "baseline_prose_cjk": null,
-      "prose_cjk": 13307,
+      "prose_cjk": 14931,
       "minimum_prose_cjk": 12000,
       "length_met": true
     }
   ],
-  "total_prose_cjk": 1229870,
+  "total_prose_cjk": 1316526,
   "below_minimum": 0,
   "duplicate_paragraphs_for_review": [],
   "limitation": "Length and exact repeated paragraphs are review signals, not evidence of pedagogical correctness or completeness."

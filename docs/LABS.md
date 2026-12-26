@@ -1154,6 +1154,30 @@ python -m labs.models.trace_decoder --active-ffn
 python -m labs.models.moe_decoder
 ```
 
+### M18-L1 展开对照、分趟缓存与局部读写
+
+教材：[M18 循环 Transformer 与 GLM-5.4 的两趟历史](../books/03-model-architectures/18-loop-transformer.md) · 环境：cpu · 联网：False
+
+```bash
+python -m labs.models.loop_depth
+```
+
+### M19-L1 压缩索引、选块与主注意力
+
+教材：[M19 MiniMax M4 的 MSA2 与视觉入口](../books/03-model-architectures/19-minimax-msa2.md) · 环境：cpu · 联网：False
+
+```bash
+python -m labs.models.msa2
+```
+
+### M20-L1 前缀因果、查表、预测对齐与并行填空
+
+教材：[M20 从深度选择、条件记忆到多词元预测与掩码扩散](../books/03-model-architectures/20-architecture-axes.md) · 环境：cpu · 联网：False
+
+```bash
+python -m labs.models.architecture_axes
+```
+
 ## S 推理系统与框架源码工程
 
 ### S01-L1 lifecycle

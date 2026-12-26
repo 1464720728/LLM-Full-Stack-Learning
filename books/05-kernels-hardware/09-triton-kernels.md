@@ -1,5 +1,25 @@
 # K09 六类算子实战：逐元素、归约、Softmax、RMSNorm、GEMM与在线注意力
 
+## 同一个尾块，为什么一会儿补零，一会儿补负无穷
+
+下面只讨论有限输入、至少有一项有效的情况。数组有三项，最后一个块却准备了四个位置。缺少的那一项究竟用什么替代，取决于它接下来参加哪种运算。一个值参与运算后不改变原结果，称为该运算的单位元。求和用 0，乘积用 1，求最大值时可以用小于一切有限数的负无穷。
+
+```python
+# reading-lab: K09
+from math import exp, isclose
+intro_valid = [-4, -2, -3]
+intro_padded = intro_valid + [float("-inf")]
+assert max(intro_valid + [0]) == 0
+assert max(intro_padded) == -2
+intro_num = [exp(x - max(intro_padded)) for x in intro_padded]
+assert intro_num[-1] == 0
+assert isclose(sum(intro_num), exp(-2) + 1 + exp(-1))
+```
+
+若用 0 填入缺失的分数，还让它参与取指数和求和，额外的 `exp(0)` 会分走权重。若全行都无效，上面“减去行最大值”的做法会出现负无穷减负无穷，因此还得单独约定全无效行的处理。
+
+**迁移到矩阵乘法。** 给内积 `2×3 + 4×5` 补一项。填零得到 26；这里补负无穷再乘零会产生无效数值。写六个算子之前，给每处加载都加句注释，写明无效项下一步参与的是加法、最大值、乘法还是直接丢弃。对只存在三列的 RMSNorm，即便读进四格且多余格补零，算均方时分母也应是 3。
+
 本章把前面分别学过的数学、地址与Triton语义组合成一个真正可维护的算子小库。我们不是把六个函数名字列在一起，而是对每类算子回答同一组具体问题：输入输出合同是什么，哪个program拥有哪个输出，中间状态的shape与dtype是什么，尾部如何处理，哪些测试能区分公式错误和地址错误，以及怎样逐步优化而不丢失正确性。
 
 主要实现位于labs/kernels/triton_ops.py，CPU参考位于labs/kernels/reference.py。当前设备路径限定连续CUDA float32张量，部分形状刻意设上界，不提供自动梯度。限制是为了让第一版能完整审计；扩展支持范围时必须同步修改wrapper、测试和说明。当前交付环境没有Triton与GPU，因此本章展示与逐行解释设备代码，实际GPU编译、结果和性能仍待目标环境执行。
@@ -419,7 +439,12 @@ def attention_kernel(Q, K, V, O,
              numerator / denominator, mask=value_feature < DV)
 ~~~
 
-keys形状BK乘BD，query扩成一乘BD后广播，沿feature轴一求和得到BK个分数。values形状BK乘BV，权重扩成BK乘一，沿token轴零求和得到BV维分子贡献。两个tl.sum轴不同，分别对应点积特征与key聚合，不能机械复用同一个axis。
+把两处 `tl.sum` 的输入当成两张不同的表。假设一块取 4 个历史位置（BK），键的宽度是 3（BD），值的宽度是 2（BV）。
+
+1. `keys` 有 4 行 3 列，`query` 扩成 1 行 3 列，让每行都与同一份查询相乘。每行的 3 个分量相加，用 `axis=1`，得到 4 个分数。
+2. `values` 有 4 行 2 列。把 4 个权重摆成 4 行 1 列，让每一行的两个分量乘同一权重。然后把 4 行相加，用 `axis=0`，得到 2 个输出分量对分子的贡献。
+
+判断沿哪个方向加时，先问“哪一个下标应该在结果里消失”。第一步消掉特征编号，第二步消掉历史位置编号。
 
 BD与BV分别是D和Dv向上取二次幂后的逻辑宽度。QK点积padding填零，V特征padding也填零；score的token无效位置则设负无穷，使指数权重零。不同维度的padding需要不同处理，正是前面课程反复强调中性值的原因。
 

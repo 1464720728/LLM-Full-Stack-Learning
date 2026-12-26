@@ -2,6 +2,43 @@
 
 > 先修 F06–F08。实验：`python -m labs.foundations.debugging`。本卷测试：`python -m unittest discover -s tests -p 'test_foundations*.py' -v`。本章把一次失败从需求、复现、定位、修复一直追到回归验证；不要只阅读测试代码而不亲自让一个错误版本失败。
 
+## 两个测试都能通过，怎么还会有错
+
+先在纸上写规则。平均值等于总和除以个数，一项的平均值等于它自己，空输入要明确报错。为了让程序也能核对规则，需要先独立算出几个预期结果。下面的程序可以照 F07 放在仓库根目录运行。
+
+```python
+from labs.foundations.debugging import broken_mean, mean
+for sample in [[-2, 2], [0, 0, 0], [2, 4]]:
+    print(sample, broken_mean(sample), mean(sample))
+assert mean([2, 4]) == 3
+assert mean([9]) == 9
+```
+
+第一行把有问题和已经修过的两个版本一起引入。循环每次取一整个小列表，把它原样交给两版。最后两行的 `assert` 是要求程序检查后面的判断。`==` 比较两边是否相等。普通运行时，判断为真就继续，判断为假会抛出 `AssertionError`。测试时不要用 `python -O`，该选项可略过断言，也不要拿断言代替输入校验。
+
+| 输入 | 应该怎么算 | 错误版本实际怎么算 | 能区分吗 |
+|---|---|---|---|
+| `[-2, 2]` | 0 除以 2 | 0 除以 1 | 不能 |
+| `[0, 0, 0]` | 0 除以 3 | 0 除以 2 | 不能 |
+| `[2, 4]` | 6 除以 2 | 6 除以 1 | 能 |
+
+**练习。** 只把最后两条断言里的 `mean` 改成 `broken_mean`。第一条报告 `AssertionError`，第二条还没有机会运行。单独跑第二条会得到 `ZeroDivisionError`，函数在返回前就尝试除以零。测试报告中的“结果和预期不同”和“没能运行到比较那一步”需要沿不同位置调查。
+
+**空输入的答案。** 想检查是否出现了预期的错误，可以把调用放在 `try` 中。如果函数居然正常返回，就在 `else` 主动让检查失败。
+
+```python
+from labs.foundations.debugging import mean
+try:
+    mean([])
+except ValueError as error:
+    assert str(error) == "empty sample"
+else:
+    raise AssertionError("空输入应该报错")
+print("空输入按预期处理")
+```
+
+章首命令用 `-m unittest` 运行 Python 自带的测试工具。`discover` 表示自动寻找测试，`-s tests` 指定从哪个目录开始，`-p` 后面给出文件名模式，星号可匹配任意多个字符。`-v` 让每个测试的名字和结果都显示出来。显示零个测试时先查当前目录和文件名，别把它算进通过记录。
+
 ## 1. 测试首先是一个具体问题
 
 假设函数接收一组数并返回均值。你运行一次，屏幕显示四，能否证明它正确？不能，因为还不知道输入是什么、四是不是正确答案、空输入如何处理、单元素是否失败，以及程序是否偷偷修改输入。测试把这些隐含问题写成可执行检查：给定具体前提，执行一个动作，观察结果及副作用，与明确预期比较。

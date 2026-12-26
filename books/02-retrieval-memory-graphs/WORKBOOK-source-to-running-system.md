@@ -4,6 +4,24 @@
 
 所有命令从仓库根目录运行。使用 Python 3，标准库足够，不需要安装数据库服务器、GPU 驱动或模型客户端。代码在 [walkthrough.py](../../labs/knowledge/walkthrough.py)，它调用真正的课程模块，没有复制一套只为演示而不被主项目使用的算法。下面的文档 ID、词句、身份与偏好都是虚构教材数据。
 
+## 如果八站的输出太多，先只读三个值
+
+先回答一个具体问题。数据库有四篇文章，普通学习者只能看到三篇，为什么计算词频时不能先对四篇一起算，再把受限的文章从榜单删掉？在仓库根目录新建练习文件，运行下面的代码。这里 `build_case` 只创建一份虚构材料。`CTX` 存的是普通学习者的身份，`Context` 则是创建身份对象的类。
+
+```python
+from labs.knowledge.walkthrough import build_case, CTX
+from labs.knowledge.store import Context
+from labs.knowledge.retrieval import BM25
+
+with build_case() as store:
+    for viewer in [CTX, Context("workshop", "curator", ("admins",))]:
+        pages = store.visible(viewer)
+        index = BM25(pages)
+        print(len(pages), index.df["cat"], round(index.idf("cat"), 3))
+```
+
+第一行是 `3 2 0.47`，第二行是 `4 3 0.357`。新增的受限文章也写了 `cat`，包含它的文章比例变了。哪怕最后删掉这篇文章，其他文章的打分依据也已经改变。试只把第二个身份的 `"workshop"` 替换成 `"other"`，最后一行应变成 `0 0 0.0`，因为组名相同仍不能跨租户。读第一站时跟踪哪些文章入选，读第二站时再看这些数量怎样变成分数。
+
 开始前执行：
 
 ```bash
